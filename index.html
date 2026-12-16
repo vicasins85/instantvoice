@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voicemod Sticker Generator</title>
+<meta name="claude:search" content="A Voicemod-branded web tool that turns a photo into a WhatsApp sound sticker: it cuts out the background, adds a white die-cut border, a caption and a small Voicemod badge. People record or upload a voice clip, apply voice changer effects such as robot or chipmunk, add soundboard sounds, and export the sticker image, the voice clip and a talking sticker video. Dark Voicemod look with aquamarine headlines, a big sticker preview and five steps from idea to send.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;900&family=Unbounded:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#040606;--s1:#0c0c0c;--s2:#1a1f1f;--line:#343a3a;--ink:#fcfcfc;--mut:#a7adad;--aq:#00fff6;--vi:#811aff;--vl:#c376ff;--gr:#63f420;--ye:#eafe04;--or:#ff5401;--grad:linear-gradient(103deg,#c376ff 1.66%,#abfff9 34.11%,#99f978 66.56%,#fdf69b 100%)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+h1,h2{font-family:Unbounded,Inter,sans-serif;font-weight:900}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:linear-gradient(180deg,#040606 30%,#3a0c80 85%,#811aff 100%);padding:28px 20px 40px}
+header .in{max-width:1240px;margin:0 auto;display:grid;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;font:900 18px/1 Unbounded,sans-serif;letter-spacing:-.01em}
+.brand .bars{display:flex;gap:3px;align-items:center;height:24px}
+.brand .bars i{display:block;width:4px;border-radius:2px;background:var(--aq)}
+.brand small{font:700 10px/1 Inter,sans-serif;color:var(--aq);letter-spacing:.12em;border:1px solid var(--aq);border-radius:4px;padding:4px 6px}
+header h1{margin:6px 0 0;color:var(--aq);font-size:clamp(30px,5.2vw,52px);line-height:1.05;text-transform:uppercase}
+header p{margin:0;color:var(--ink);font-size:18px;max-width:640px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.flow a{color:var(--ink);text-decoration:none;font-weight:700;font-size:14px;border:1px solid rgba(252,252,252,.35);border-radius:999px;padding:8px 14px;background:rgba(4,6,6,.5)}
+.flow a:hover{border-color:var(--aq);color:var(--aq)}
+</style>
+<header><div class="in">
+  <div class="brand"><span class="bars" aria-hidden="true"><i style="height:9px"></i><i style="height:18px"></i><i style="height:24px"></i><i style="height:13px"></i></span>voicemod <small>STICKER GENERATOR</small></div>
+  <h1>Stickers that talk</h1>
+  <p>Photo + 5 seconds of your voice, changed. One WhatsApp sticker that talks.</p>
+  <nav class="flow" aria-label="Steps"><a href="#s1">1 Photo</a><a href="#s2">2 Record 5 s</a><a href="#s3">3 WhatsApp sticker</a></nav>
+</div></header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.stage{position:sticky;top:16px}}
+.stage{display:grid;gap:12px}
+.cv{position:relative;width:100%;aspect-ratio:1;border-radius:16px;overflow:hidden;background-color:#1a1f1f;background-image:linear-gradient(45deg,#232929 25%,transparent 25%,transparent 75%,#232929 75%),linear-gradient(45deg,#232929 25%,transparent 25%,transparent 75%,#232929 75%);background-size:28px 28px;background-position:0 0,14px 14px;border:1px solid var(--line)}
+#pv{width:100%;height:100%;display:block;touch-action:none}
+#pv.edit{cursor:crosshair}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.play{width:56px;height:56px;border-radius:50%;border:0;background:var(--aq);color:#040606;display:grid;place-items:center;cursor:pointer;flex:none}
+.play svg{width:24px;height:24px}
+#wave{flex:1;height:56px;min-width:140px;border-radius:10px;background:var(--s2)}
+#dur{font-weight:700;font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
+#status{font-size:14px;color:var(--aq);min-height:22px}
+.sample{font-size:13px;color:var(--mut)}
+</style>
+<main>
+<section class="stage" aria-label="Preview">
+  <div class="cv"><canvas id="pv" width="512" height="512" aria-label="Sticker preview"></canvas></div>
+  <div class="bar">
+    <button class="play" id="play" aria-label="Play sticker sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+    <canvas id="wave" width="600" height="112" aria-label="Sound waveform"></canvas>
+    <span id="dur">0.0 / 5 s</span>
+  </div>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div class="sample" id="sampleNote">Sample image: upload your own photo to replace it.</div>
+</section>
+
+<style>
+.steps{display:grid;gap:16px}
+.step{background:var(--s1);border:1px solid var(--s2);border-radius:16px;padding:20px;display:grid;gap:14px;scroll-margin-top:16px}
+.step h2{margin:0;font-size:19px;line-height:1.15;display:flex;gap:10px;align-items:center;text-transform:uppercase}
+.step h2 b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;background:var(--aq);color:#040606;font:900 14px Unbounded,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lbl{font-size:13px;font-weight:700;color:var(--mut);width:100%;margin-bottom:-4px}
+.btn{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--s2);cursor:pointer;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:8px;color:var(--ink)}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{color:#0c0c0c;border:2px solid transparent;background:linear-gradient(var(--ink),var(--ink)) padding-box,var(--grad) border-box}
+.btn.rec{background:var(--or);border-color:var(--or);color:#fff}
+.btn.rec.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.chip{min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--s2);cursor:pointer;font-size:15px;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--aq);border-color:var(--aq);color:#040606;font-weight:700}
+:focus-visible{outline:3px solid var(--aq);outline-offset:2px}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--aq);height:44px}
+input[type=text]{flex:1;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--s2);padding:0 12px;font-size:16px}
+input[type=color]{width:44px;height:44px;border:1px solid var(--line);border-radius:6px;padding:3px;background:var(--s2)}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.hide{display:none!important}
+.note{font-size:14px;color:var(--mut);margin:0}
+.out{display:grid;gap:8px}
+.out .btn{justify-content:space-between;width:100%}
+.out small{color:inherit;opacity:.65;font-weight:400}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.idea{text-align:start;min-height:72px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--s2);cursor:pointer;display:grid;gap:2px;color:var(--ink)}
+.idea b{font:900 14px/1.2 Unbounded,sans-serif;text-transform:uppercase}
+.idea span{font-size:13px;color:var(--mut)}
+.idea[aria-pressed=true]{border-color:var(--aq);box-shadow:0 0 0 1px var(--aq) inset}
+.idea[aria-pressed=true] b{color:var(--aq)}
+ol.how{margin:0;padding-left:22px;display:grid;gap:8px}
+ol.how b{color:var(--aq)}
+</style>
+<style>
+.big{min-height:64px;font-size:18px;width:100%;justify-content:center}
+.done{display:grid;gap:10px;padding:14px;border:1px solid var(--aq);border-radius:10px}
+details.more{background:var(--s1);border:1px solid var(--s2);border-radius:16px;padding:16px 20px}
+details.more summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:28px}
+details.more[open] summary{margin-bottom:14px}
+details.more .step{background:none;border:0;padding:0;margin-bottom:18px}
+</style>
+<div class="steps">
+
+<section class="step" id="s1" aria-labelledby="h1s">
+  <h2 id="h1s"><b>1</b>Photo</h2>
+  <label class="btn pri file big">Choose or take a photo<input type="file" id="imgIn" accept="image/*"></label>
+  <p class="note">The background is removed and a sticker border is added automatically.</p>
+</section>
+
+<section class="step" id="s2" aria-labelledby="h2s">
+  <h2 id="h2s"><b>2</b>Record 5 seconds</h2>
+  <button class="btn rec big" id="recBtn">● Record (5 s)</button>
+  <p class="note hide" id="micNote">The microphone is blocked in this view. Upload a voice memo instead, or open the hosted version.</p>
+  <div class="row"><span class="lbl">Voice changer</span><span id="fxChips" class="row"></span></div>
+  <div class="row"><label class="btn file">Upload a voice memo instead<input type="file" id="audIn" accept="audio/*,video/*"></label></div>
+</section>
+
+<section class="step" id="s3" aria-labelledby="h3s">
+  <h2 id="h3s"><b>3</b>WhatsApp sticker</h2>
+  <button class="btn pri big" id="mkBtn">Create WhatsApp sticker</button>
+  <div class="done hide" id="done">
+    <button class="btn pri big hide" id="shareBtn">Open in WhatsApp</button>
+    <button class="btn big" id="dlBtn">Download sticker (MP4 with sound)</button>
+    <ol class="how">
+      <li>In WhatsApp: sticker keyboard → <b>Create</b> → pick this file.</li>
+      <li>Tap the sound button → <b>Original sound</b> → send.</li>
+    </ol>
+  </div>
+</section>
+
+<details class="more"><summary>More options</summary>
+  <section class="step" id="s0"><h2><b>+</b>Ideas</h2><div class="ideas" id="ideas"></div></section>
+  <section class="step"><h2><b>+</b>Image</h2>
+    <div class="row"><button class="btn" id="aiBtn">AI cut-out</button><button class="btn" id="editBtn" aria-pressed="false">Touch up</button><button class="btn" id="undoBtn">Undo</button></div>
+    <div class="row"><span class="lbl">Auto cut-out tolerance</span><input type="range" id="tol" min="6" max="120" value="38" aria-label="Cut-out tolerance"></div>
+    <div class="row hide" id="brushRow"><span class="lbl">Brush: paint on the preview</span><button class="chip" data-brush="erase" aria-pressed="true">Erase</button><button class="chip" data-brush="restore" aria-pressed="false">Restore</button><input type="range" id="bsize" min="6" max="80" value="28" aria-label="Brush size"></div>
+    <div class="row"><span class="lbl">Border</span><input type="range" id="border" min="0" max="28" value="14" aria-label="Border width"><input type="color" id="bcolor" value="#ffffff" aria-label="Border colour"></div>
+    <div class="row"><span class="lbl">Caption</span><input type="text" id="caption" maxlength="28" placeholder="e.g. NOPE" aria-label="Caption"></div>
+    <div class="row"><span class="lbl">Badge</span><span id="badgeChips" class="row"></span></div>
+  </section>
+  <section class="step"><h2><b>+</b>Sound</h2>
+    <div class="row"><button class="btn" id="clrVoice">Clear voice</button></div>
+    <div class="row"><span class="lbl">Add a soundboard sound</span><span id="sndChips" class="row"></span></div>
+    <div class="row"><span class="lbl">Sound plays</span><span id="posChips" class="row"></span></div>
+  </section>
+  <section class="step"><h2><b>+</b>Other files</h2>
+    <div class="out">
+      <button class="btn" id="exSound">Sound sticker MP4 <small>512 × 512</small></button>
+      <button class="btn" id="exSticker">Silent sticker image <small id="stInfo">WebP</small></button>
+      <button class="btn" id="exAudio">Sound only <small>m4a</small></button>
+      <button class="btn" id="exVideo">Promo clip <small>with end card</small></button>
+    </div>
+    <div class="row"><span class="lbl">Clip background</span><span id="vbgChips" class="row"></span></div>
+  </section>
+</details>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const S=512, pv=$('pv'), px=pv.getContext('2d');
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const st={tol:38,border:14,bcolor:'#ffffff',caption:'',badge:'br',edit:false,brush:'erase',bsize:28,fx:'robot',snd:'none',pos:'end',vbg:'#ffffff'};
+let W=0,H=0,src=mk(1,1),mask=mk(1,1),cut=mk(1,1),bbox=null,logo=null,hist=[];
+const sticker=mk(S,S);
+let rawX=null,rawSR=48000,finalBuf=null,actx=null,busy=false;
+const AC=()=>actx||(actx=new (window.AudioContext||window.webkitAudioContext)());
+const status=t=>{$('status').textContent=t};
+
+/* ---------- image ---------- */
+function setImage(img,w,h){
+  const k=Math.min(1,900/Math.max(w,h));W=Math.round(w*k);H=Math.round(h*k);
+  src=mk(W,H);src.getContext('2d').drawImage(img,0,0,W,H);
+  mask=mk(W,H);cut=mk(W,H);hist=[];autoCut();
+}
+function autoCut(){
+  const d=src.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
+  const n=W*H,bg=new Uint8Array(n),sr=new Uint8Array(n),sg=new Uint8Array(n),sb=new Uint8Array(n),q=new Int32Array(n);
+  let qh=0,qt=0;const t2=st.tol*st.tol;
+  const seed=i=>{if(bg[i])return;bg[i]=1;sr[i]=d[i*4];sg[i]=d[i*4+1];sb[i]=d[i*4+2];q[qt++]=i};
+  for(let x=0;x<W;x++){seed(x);seed((H-1)*W+x)}
+  for(let y=0;y<H;y++){seed(y*W);seed(y*W+W-1)}
+  for(let i=0;i<n;i++)if(d[i*4+3]<16&&!bg[i])seed(i);
+  while(qh<qt){
+    const i=q[qh++],x=i%W,y=(i-x)/W;
+    const nb=[x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1];
+    for(const j of nb){
+      if(j<0||bg[j])continue;
+      const p=j*4,dr=d[p]-sr[i],dg=d[p+1]-sg[i],db=d[p+2]-sb[i];
+      if(d[p+3]<16||dr*dr+dg*dg+db*db<t2){bg[j]=1;sr[j]=sr[i];sg[j]=sg[i];sb[j]=sb[i];q[qt++]=j}
+    }
+  }
+  const t=mk(W,H),tc=t.getContext('2d'),im=tc.createImageData(W,H);
+  for(let i=0;i<n;i++){const p=i*4;im.data[p]=im.data[p+1]=im.data[p+2]=255;im.data[p+3]=bg[i]?0:255}
+  tc.putImageData(im,0,0);
+  const m=mask.getContext('2d');m.clearRect(0,0,W,H);m.filter='blur(0.7px)';m.drawImage(t,0,0);m.filter='none';
+  refreshCut();
+}
+function pushUndo(){const c=mk(W,H);c.getContext('2d').drawImage(mask,0,0);hist.push(c);if(hist.length>20)hist.shift()}
+function drawCut(){const c=cut.getContext('2d');c.globalCompositeOperation='source-over';c.clearRect(0,0,W,H);c.drawImage(src,0,0);c.globalCompositeOperation='destination-in';c.drawImage(mask,0,0);c.globalCompositeOperation='source-over'}
+function refreshCut(){
+  drawCut();
+  const a=cut.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
+  let x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(a[(y*W+x)*4+3]>24){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  bbox=x1<0?null:{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1};
+  compose();
+}
+function compose(){
+  const c=sticker.getContext('2d');c.clearRect(0,0,S,S);
+  if(bbox){
+    const m=16,b=st.border,av=S-2*m-2*b,sc=Math.min(av/bbox.w,av/bbox.h);
+    const tw=Math.round(bbox.w*sc),th=Math.round(bbox.h*sc),ox=Math.round((S-tw)/2),oy=Math.round((S-th)/2);
+    const T=mk(S,S),t=T.getContext('2d');t.imageSmoothingQuality='high';t.drawImage(cut,bbox.x,bbox.y,bbox.w,bbox.h,ox,oy,tw,th);
+    if(b>0){
+      const O=mk(S,S),o=O.getContext('2d');
+      for(const r of [b,b*.5])for(let i=0;i<32;i++){const a=i/32*Math.PI*2;o.drawImage(T,Math.cos(a)*r,Math.sin(a)*r)}
+      o.globalCompositeOperation='source-in';o.fillStyle=st.bcolor;o.fillRect(0,0,S,S);
+      c.save();c.shadowColor='rgba(0,0,0,.25)';c.shadowBlur=8;c.shadowOffsetY=3;c.drawImage(O,0,0);c.restore();
+    }
+    c.drawImage(T,0,0);
+  }
+  if(st.caption)drawCaption(c);
+  if(st.badge!=='off')drawBadge(c);
+  render();
+}
+function drawCaption(c){
+  const txt=st.caption.toUpperCase();let fs=70;
+  do{c.font=fs+'px Anton, Impact, sans-serif';fs-=2}while(c.measureText(txt).width>S-56&&fs>18);
+  c.textAlign='center';c.textBaseline='alphabetic';c.lineJoin='round';
+  const y=st.badge==='bl'||st.badge==='br'?S-74:S-28;
+  c.lineWidth=fs*.2;c.strokeStyle='#000';c.strokeText(txt,S/2,y);c.fillStyle='#fff';c.fillText(txt,S/2,y);
+}
+function drawBadge(c){
+  const h=46,m=16,pad=12,bw=22,gap=8;
+  c.save();
+  c.font='900 16px Unbounded, Inter, sans-serif';const w1=c.measureText('voicemod').width;
+  c.font='800 8.5px Inter, sans-serif';if('letterSpacing' in c)c.letterSpacing='1px';const w2=c.measureText('STICKER GENERATOR').width;
+  const w=pad+bw+gap+Math.max(w1,w2)+pad;
+  const x=st.badge.includes('r')?S-m-w:m, y=st.badge.includes('b')?S-m-h:m;
+  c.beginPath();c.roundRect(x-3,y-3,w+6,h+6,13);c.fillStyle='#fff';c.fill();
+  const g=c.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#c376ff');g.addColorStop(.35,'#abfff9');g.addColorStop(.67,'#99f978');g.addColorStop(1,'#fdf69b');
+  c.beginPath();c.roundRect(x,y,w,h,10);c.fillStyle=g;c.fill();
+  c.beginPath();c.roundRect(x+2.5,y+2.5,w-5,h-5,8);c.fillStyle='#040606';c.fill();
+  [8,16,22,12].forEach((bh,i)=>{c.fillStyle='#00fff6';c.beginPath();c.roundRect(x+pad+i*6,y+h/2-bh/2,3.5,bh,1.75);c.fill()});
+  const tx=x+pad+bw+gap;c.textAlign='left';c.textBaseline='alphabetic';
+  if('letterSpacing' in c)c.letterSpacing='0px';c.font='900 16px Unbounded, Inter, sans-serif';c.fillStyle='#fcfcfc';c.fillText('voicemod',tx,y+23);
+  c.font='800 8.5px Inter, sans-serif';if('letterSpacing' in c)c.letterSpacing='1px';c.fillStyle='#00fff6';c.fillText('STICKER GENERATOR',tx,y+36);
+  c.restore();
+}
+/* ---------- preview ---------- */
+let fit={f:1,ox:0,oy:0},cursor=null;
+function render(level=0,t=0){
+  px.clearRect(0,0,S,S);
+  if(st.edit&&W){
+    const f=Math.min(S/W,S/H)*.96;fit={f,ox:(S-W*f)/2,oy:(S-H*f)/2};
+    px.globalAlpha=.25;px.drawImage(src,fit.ox,fit.oy,W*f,H*f);px.globalAlpha=1;px.drawImage(cut,fit.ox,fit.oy,W*f,H*f);
+    if(cursor){px.beginPath();px.arc(cursor.x,cursor.y,st.bsize,0,7);px.lineWidth=2;px.strokeStyle=st.brush==='erase'?'#ff5401':'#00fff6';px.stroke()}
+    return;
+  }
+  if(!bbox&&!st.caption){px.fillStyle='#888';px.font='600 18px Inter';px.textAlign='center';px.fillText('Nothing left after the cut-out. Lower the tolerance.',S/2,S/2);}
+  const sc=1+level*.14,rot=Math.sin(t*9)*level*.07;
+  px.save();px.translate(S/2,S/2);px.rotate(rot);px.scale(sc,sc);px.drawImage(sticker,-S/2,-S/2);px.restore();
+}
+let painting=false,last=null;
+const toImg=e=>{const r=pv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*S,y=(e.clientY-r.top)/r.height*S;return{x,y,ix:(x-fit.ox)/fit.f,iy:(y-fit.oy)/fit.f}};
+function paint(p){
+  const m=mask.getContext('2d');m.globalCompositeOperation=st.brush==='erase'?'destination-out':'source-over';
+  m.strokeStyle=m.fillStyle='#fff';m.lineCap='round';m.lineWidth=st.bsize*2/fit.f;
+  m.beginPath();m.moveTo(last?last.ix:p.ix,last?last.iy:p.iy);m.lineTo(p.ix,p.iy);m.stroke();m.globalCompositeOperation='source-over';
+  last=p;drawCut();
+}
+pv.addEventListener('pointerdown',e=>{if(!st.edit)return;pv.setPointerCapture(e.pointerId);pushUndo();painting=true;last=null;const p=toImg(e);paint(p);cursor=p;render()});
+pv.addEventListener('pointermove',e=>{if(!st.edit)return;const p=toImg(e);cursor=p;if(painting)paint(p);render()});
+const endPaint=()=>{if(painting){painting=false;refreshCut()}};
+pv.addEventListener('pointerup',endPaint);pv.addEventListener('pointercancel',endPaint);
+pv.addEventListener('pointerleave',()=>{cursor=null;if(st.edit)render()});
+
+/* ---------- audio ---------- */
+const MAX=5;
+const FX=[['original','Original'],['robot','Robot'],['chipmunk','Chipmunk'],['monster','Monster'],['alien','Alien'],['radio','Radio'],['cave','Cave echo']];
+const SND=[['none','None'],['airhorn','Air horn'],['rimshot','Ba dum tss'],['trombone','Sad trombone'],['boing','Boing'],['laser','Laser'],['applause','Applause']];
+const POS=[['start','Before voice'],['end','After voice'],['mix','Together']];
+const BADGE=[['br','Bottom right'],['bl','Bottom left'],['tr','Top right'],['off','Off']];
+function mono(buf){const n=buf.length,x=new Float32Array(n);for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/buf.numberOfChannels}return x}
+function trim(x,sr){let a=0,b=x.length-1;while(a<b&&Math.abs(x[a])<.02)a++;while(b>a&&Math.abs(x[b])<.02)b--;a=Math.max(0,a-sr*.05|0);b=Math.min(x.length,b+sr*.1|0);return x.slice(a,Math.min(b,a+sr*MAX))}
+function pitchShift(x,r){
+  const N=x.length,G=2048,Hp=512,y=new Float32Array(N),w=new Float32Array(G);
+  for(let i=0;i<G;i++)w[i]=.5-.5*Math.cos(2*Math.PI*i/G);
+  for(let o=-G;o<N;o+=Hp)for(let i=0;i<G;i++){const k=o+i;if(k<0||k>=N)continue;const p=o+G/2+(i-G/2)*r,j=Math.floor(p),fr=p-j;if(j<0||j+1>=N)continue;y[k]+=w[i]*(x[j]*(1-fr)+x[j+1]*fr)}
+  for(let k=0;k<N;k++)y[k]*=.5;return y;
+}
+function shaper(oc,k){const s=oc.createWaveShaper(),c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(k*x)/Math.tanh(k)}s.curve=c;return s}
+function noiseBuf(oc,dur){const b=oc.createBuffer(1,Math.ceil(dur*oc.sampleRate),oc.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+async function renderFx(){
+  if(!rawX)return null;
+  const sr=rawSR,fx=st.fx,ratio={chipmunk:1.6,monster:.62,alien:1.3}[fx]||1;
+  const x=ratio===1?rawX:pitchShift(rawX,ratio);
+  const tail=Math.ceil(sr*(fx==='cave'?1.6:.15));
+  const oc=new OfflineAudioContext(1,x.length+tail,sr);
+  const b=oc.createBuffer(1,x.length,sr);b.copyToChannel(x,0);
+  const s=oc.createBufferSource();s.buffer=b;let n=s;
+  const chain=(...k)=>{for(const v of k){n.connect(v);n=v}};
+  if(fx==='monster'){const ls=oc.createBiquadFilter();ls.type='lowshelf';ls.frequency.value=250;ls.gain.value=7;chain(ls,shaper(oc,4))}
+  if(fx==='robot'){
+    const g=oc.createGain();g.gain.value=0;const o=oc.createOscillator();o.frequency.value=55;o.connect(g.gain);o.start();chain(g);
+    const dl=oc.createDelay(),fb=oc.createGain(),mix=oc.createGain();dl.delayTime.value=.011;fb.gain.value=.5;g.connect(dl);dl.connect(fb);fb.connect(dl);g.connect(mix);dl.connect(mix);n=mix;
+  }
+  if(fx==='alien'){const dl=oc.createDelay(),l=oc.createOscillator(),lg=oc.createGain();dl.delayTime.value=.006;l.frequency.value=7;lg.gain.value=.003;l.connect(lg);lg.connect(dl.delayTime);l.start();chain(dl)}
+  if(fx==='radio'){
+    const hp=oc.createBiquadFilter(),lp=oc.createBiquadFilter();hp.type='highpass';hp.frequency.value=450;lp.frequency.value=3000;chain(hp,lp,shaper(oc,8));
+    const ns=oc.createBufferSource(),ng=oc.createGain();ns.buffer=noiseBuf(oc,(x.length+tail)/sr);ng.gain.value=.025;ns.connect(ng);ng.connect(oc.destination);ns.start();
+  }
+  if(fx==='cave'){const dl=oc.createDelay(),fb=oc.createGain(),lp=oc.createBiquadFilter(),mix=oc.createGain();dl.delayTime.value=.23;fb.gain.value=.45;lp.frequency.value=2200;n.connect(mix);n.connect(dl);dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(mix);n=mix}
+  n.connect(oc.destination);s.start();
+  return (await oc.startRendering()).getChannelData(0);
+}
+async function synth(name,sr){
+  const dur={airhorn:1.3,boing:.9,rimshot:1.2,trombone:2.4,laser:.7,applause:2}[name];
+  const oc=new OfflineAudioContext(1,Math.ceil(dur*sr),sr),out=oc.createGain();out.gain.value=.8;out.connect(oc.destination);
+  const env=(g,pts)=>{g.gain.setValueAtTime(0,0);for(const[t,v]of pts)g.gain.linearRampToValueAtTime(v,t)};
+  if(name==='airhorn'){
+    const ws=shaper(oc,3),lp=oc.createBiquadFilter(),g=oc.createGain();lp.frequency.value=2800;ws.connect(lp);lp.connect(g);g.connect(out);
+    for(const f of[415,419,622,830]){const o=oc.createOscillator(),og=oc.createGain();o.type='sawtooth';o.frequency.value=f;og.gain.value=.22;o.connect(og);og.connect(ws);o.start()}
+    env(g,[[.01,1],[.16,1],[.18,0],[.24,0],[.25,1],[.4,1],[.42,0],[.48,0],[.49,1],[1.15,1],[1.3,0]]);
+  }
+  if(name==='boing'){
+    const o=oc.createOscillator(),g=oc.createGain(),l=oc.createOscillator(),lg=oc.createGain();o.type='triangle';
+    o.frequency.setValueAtTime(110,0);o.frequency.exponentialRampToValueAtTime(480,.85);l.frequency.value=14;lg.gain.setValueAtTime(90,0);lg.gain.linearRampToValueAtTime(5,.85);
+    l.connect(lg);lg.connect(o.frequency);o.connect(g);g.connect(out);env(g,[[.01,.9],[.88,0]]);o.start();l.start();
+  }
+  if(name==='rimshot'){
+    for(const[t,f]of[[0,210],[.16,150]]){const o=oc.createOscillator(),g=oc.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.55,t+.15);g.gain.setValueAtTime(0,0);g.gain.setValueAtTime(.95,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(out);o.start()}
+    const ns=oc.createBufferSource(),hp=oc.createBiquadFilter(),g=oc.createGain();ns.buffer=noiseBuf(oc,dur);hp.type='highpass';hp.frequency.value=7000;
+    g.gain.setValueAtTime(0,0);g.gain.setValueAtTime(.6,.4);g.gain.exponentialRampToValueAtTime(.001,1.15);ns.connect(hp);hp.connect(g);g.connect(out);ns.start();
+  }
+  if(name==='trombone'){
+    for(const[t,d,f]of[[0,.38,311],[.42,.38,294],[.84,.38,277],[1.26,1.1,262]]){
+      const o=oc.createOscillator(),lp=oc.createBiquadFilter(),g=oc.createGain();o.type='sawtooth';o.frequency.value=f;lp.Q.value=4;
+      lp.frequency.setValueAtTime(350,t);lp.frequency.linearRampToValueAtTime(1400,t+.15);
+      g.gain.setValueAtTime(0,0);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5,t+.04);g.gain.setValueAtTime(.5,t+d-.06);g.gain.linearRampToValueAtTime(0,t+d);
+      if(d>1){const l=oc.createOscillator(),lg=oc.createGain();l.frequency.value=5.5;lg.gain.value=7;l.connect(lg);lg.connect(o.frequency);l.start(t)}
+      o.connect(lp);lp.connect(g);g.connect(out);o.start(t);o.stop(t+d);
+    }
+  }
+  if(name==='laser'){
+    for(const t of[0,.32]){const o=oc.createOscillator(),g=oc.createGain();o.type='square';o.frequency.setValueAtTime(1600,t);o.frequency.exponentialRampToValueAtTime(170,t+.26);g.gain.setValueAtTime(0,0);g.gain.setValueAtTime(.3,t);g.gain.linearRampToValueAtTime(0,t+.28);o.connect(g);g.connect(out);o.start(t);o.stop(t+.3)}
+  }
+  if(name==='applause'){
+    const b=oc.createBuffer(1,Math.ceil(dur*sr),sr),d=b.getChannelData(0);
+    for(let k=0;k<160;k++){const t0=Math.random()*(dur-.5)*sr|0,len=sr*.03|0,a=.3+Math.random()*.5;for(let i=0;i<len;i++)d[t0+i]+=(Math.random()*2-1)*a*Math.exp(-i/(len/4))}
+    for(let i=0;i<d.length;i++)d[i]*=Math.min(1,i/(sr*.2),(d.length-i)/(sr*.6));
+    const s=oc.createBufferSource(),bp=oc.createBiquadFilter();s.buffer=b;bp.type='bandpass';bp.frequency.value=2200;bp.Q.value=.5;s.connect(bp);bp.connect(out);s.start();
+  }
+  return (await oc.startRendering()).getChannelData(0);
+}
+async function rebuild(){
+  if(typeof markDirty==='function')markDirty();
+  const sr=rawX?rawSR:48000;
+  const v=await renderFx(),sd=st.snd==='none'?null:await synth(st.snd,sr);
+  let x=null;
+  if(v&&sd){
+    const gap=new Float32Array(sr*.08|0);
+    if(st.pos==='mix'){x=new Float32Array(Math.max(v.length,sd.length));x.set(v);for(let i=0;i<sd.length;i++)x[i]+=sd[i]*.6}
+    else{const parts=st.pos==='start'?[sd,gap,v]:[v,gap,sd];x=new Float32Array(parts.reduce((a,p)=>a+p.length,0));let o=0;for(const p of parts){x.set(p,o);o+=p.length}}
+  }else x=v||sd;
+  if(!x||!x.length){finalBuf=null;drawWave();return}
+  if(x.length>sr*MAX){x=x.slice(0,sr*MAX);const f=sr*.15|0;for(let i=0;i<f;i++)x[x.length-1-i]*=i/f}
+  let pk=0;for(const s of x)pk=Math.max(pk,Math.abs(s));if(pk>0)for(let i=0;i<x.length;i++)x[i]*=.9/pk;
+  finalBuf=AC().createBuffer(1,x.length,sr);finalBuf.copyToChannel(x,0);drawWave();
+}
+function drawWave(){
+  const c=$('wave'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+  $('dur').textContent=(finalBuf?finalBuf.duration:0).toFixed(1)+' / '+MAX+' s';
+  if(!finalBuf)return;
+  const d=finalBuf.getChannelData(0),n=150,step=d.length/n|0;g.fillStyle='#00fff6';
+  for(let i=0;i<n;i++){let m=0;for(let j=i*step;j<(i+1)*step;j+=8)m=Math.max(m,Math.abs(d[j]));const h=Math.max(3,m*(c.height-16));g.beginPath();g.roundRect(i*4+1,(c.height-h)/2,2.6,h,1.3);g.fill()}
+}
+async function useAudio(blob){
+  status('Processing voice…');
+  try{const b=await AC().decodeAudioData(await blob.arrayBuffer());rawSR=b.sampleRate;rawX=trim(mono(b),rawSR);await rebuild();status('Voice ready. Press play, then Create WhatsApp sticker.')}
+  catch(e){status('Could not read that audio file. Try an m4a, mp3, ogg or wav.')}
+}
+function level(an,buf){an.getFloatTimeDomainData(buf);let s=0;for(const v of buf)s+=v*v;return Math.min(1,Math.sqrt(s/buf.length)*4)}
+function play(buf,{speakers=true,dest=null,onFrame}){
+  const a=AC(),s=a.createBufferSource(),an=a.createAnalyser();an.fftSize=1024;s.buffer=buf;s.connect(an);
+  if(speakers)an.connect(a.destination);if(dest)an.connect(dest);
+  const tb=new Float32Array(an.fftSize),t0=performance.now();let live=true;
+  const loop=()=>{if(!live)return;onFrame(level(an,tb),(performance.now()-t0)/1000);requestAnimationFrame(loop)};
+  s.start();loop();
+  return new Promise(r=>{s.onended=()=>{live=false;r()}});
+}
+function idle(sec,onFrame){return new Promise(r=>{const t0=performance.now();const loop=()=>{const t=(performance.now()-t0)/1000;if(t>=sec)return r();onFrame(Math.abs(Math.sin(t*6))*.6,t);requestAnimationFrame(loop)};loop()})}
+
+/* ---------- export ---------- */
+let dl=null;
+if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+async function save(name,blob){
+  if(dl){try{await dl.save({filename:name,data:blob});status('Saved '+name)}catch(e){status(e&&e.code==='declined'?'Download cancelled.':'Could not save here ('+(e&&e.code||'error')+').')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);status('Downloaded '+name);
+}
+const webpOK=mk(1,1).toDataURL('image/webp').startsWith('data:image/webp');
+const toBlob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
+async function stickerBlob(){
+  if(!webpOK)return{blob:await toBlob(sticker,'image/png'),ext:'png'};
+  let q=.92,b;do{b=await toBlob(sticker,'image/webp',q);q-=.08}while(b.size>100*1024&&q>.3);
+  return{blob:b,ext:'webp'};
+}
+const pick=l=>l.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+function recordStream(stream,mime){const r=new MediaRecorder(stream,{mimeType:mime}),ch=[];r.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(res=>{r.onstop=()=>res(new Blob(ch,{type:mime}))});r.start(200);return{r,done}}
+async function audioBlob(){
+  const mime=pick(['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm']);if(!mime)throw 0;
+  const a=AC();await a.resume();const dest=a.createMediaStreamDestination(),{r,done}=recordStream(dest.stream,mime);
+  await play(finalBuf,{speakers:false,dest,onFrame:(l,t)=>render(l,t)});await new Promise(r=>setTimeout(r,250));r.stop();render();
+  return{blob:await done,ext:mime.startsWith('audio/mp4')?'m4a':'webm'};
+}
+let V=720,vc=mk(V,V),vx=vc.getContext('2d');
+function vframe(l,t,end){
+  vx.fillStyle=end>0?'#040606':st.vbg;vx.fillRect(0,0,V,V);
+  if(end>0){
+    const k=Math.min(1,end/.35);vx.globalAlpha=1-k*.4;vx.drawImage(sticker,V/2-150,90-20*k,300,300);vx.globalAlpha=k;
+    vx.textAlign='center';vx.fillStyle='#00fff6';vx.font='900 54px Unbounded, Inter, sans-serif';vx.fillText('VOICEMOD',V/2,500);
+    vx.fillStyle='#fcfcfc';vx.font='800 22px Inter, sans-serif';if('letterSpacing' in vx)vx.letterSpacing='4px';vx.fillText('STICKER GENERATOR',V/2,542);if('letterSpacing' in vx)vx.letterSpacing='0px';
+    vx.fillStyle='#a7adad';vx.font='600 24px Inter, sans-serif';vx.fillText('voicemod.net',V/2,600);vx.globalAlpha=1;return;
+  }
+  const sc=1+l*.12,rot=Math.sin(t*9)*l*.06,sz=V===S?S*.9:600;vx.save();vx.translate(V/2,V/2);vx.rotate(rot);vx.scale(sc,sc);vx.drawImage(sticker,-sz/2,-sz/2,sz,sz);vx.restore();
+}
+async function videoBlob(endCard=true){
+  V=endCard?720:S;vc=mk(V,V);vx=vc.getContext('2d');
+  const mime=pick(['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1.42E01E,opus','video/webm;codecs=vp9,opus','video/webm']);if(!mime)throw 0;
+  const a=AC();await a.resume();const dest=a.createMediaStreamDestination();vframe(0,0,0);
+  const stream=new MediaStream([...vc.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+  const {r,done}=recordStream(stream,mime);
+  const f=(l,t)=>{vframe(l,t,0);render(l,t)};
+  if(finalBuf)await play(finalBuf,{speakers:true,dest,onFrame:f});else await idle(2.5,f);
+  render();if(endCard)await new Promise(res=>{const t0=performance.now();const loop=()=>{const e=(performance.now()-t0)/1000;vframe(0,0,Math.max(.01,e));if(e<1.4)requestAnimationFrame(loop);else res()};loop()});
+  r.stop();return{blob:await done,ext:mime.startsWith('video/mp4')?'mp4':'webm'};
+}
+async function guard(label,fn){if(busy)return;busy=true;status(label);try{await fn()}catch(e){status('This browser cannot encode that format.')}busy=false}
+$('exSticker').onclick=()=>guard('Building sticker…',async()=>{const{blob,ext}=await stickerBlob();$('stInfo').textContent=`512 × 512, ${Math.round(blob.size/1024)} KB ${ext.toUpperCase()}`;await save('voicemod-sticker.'+ext,blob)});
+$('exAudio').onclick=()=>guard('Recording clip…',async()=>{if(!finalBuf){status('Record a voice or pick a sound first.');return}const{blob,ext}=await audioBlob();await save('voicemod-voice.'+ext,blob)});
+$('exSound').onclick=()=>guard('Recording sound sticker, keep this tab open…',async()=>{if(!finalBuf){status('Add a voice or a sound first.');return}const{blob,ext}=await videoBlob(false);if(ext==='webm')status('This browser cannot make H.264 MP4, so it made a WebM that WhatsApp may reject. Use Chrome or Safari.');await save('voicemod-sound-sticker.'+ext,blob)});
+$('exVideo').onclick=()=>guard('Recording video, keep this tab open…',async()=>{const{blob,ext}=await videoBlob(true);await save('voicemod-promo-clip.'+ext,blob)});
+let made=null;
+$('mkBtn').onclick=()=>guard('Creating your sticker…',async()=>{
+  if(!finalBuf){status('Record your voice first (step 2).');return}
+  const v=await videoBlob(false);made=new File([v.blob],'voicemod-sticker.'+v.ext,{type:v.ext==='mp4'?'video/mp4':'video/webm'});
+  $('done').classList.remove('hide');
+  if(navigator.canShare&&navigator.canShare({files:[made]}))$('shareBtn').classList.remove('hide');
+  status('Sticker ready.');
+});
+$('shareBtn').onclick=async()=>{if(!made)return;try{await navigator.share({files:[made]});status('Now in WhatsApp: Create → pick it → Original sound.')}catch(e){status('Share cancelled.')}};
+$('dlBtn').onclick=()=>{if(made)save(made.name,made)};
+const markDirty=()=>{made=null;$('done').classList.add('hide')};
+/* ---------- controls ---------- */
+function chips(el,list,key,cb){
+  $(el).innerHTML=list.map(([v,t])=>`<button class="chip" data-v="${v}" aria-pressed="${st[key]===v}">${t}</button>`).join('');
+  $(el).onclick=e=>{const b=e.target.closest('button');if(!b)return;st[key]=b.dataset.v;for(const c of $(el).children)c.setAttribute('aria-pressed',c===b);cb()};
+}
+chips('fxChips',FX,'fx',()=>rebuild());
+chips('sndChips',SND,'snd',()=>rebuild());
+chips('posChips',POS,'pos',()=>rebuild());
+chips('badgeChips',BADGE,'badge',compose);
+chips('vbgChips',[['#ffffff','White'],['#040606','Voicemod black'],['#00fff6','Aqua'],['#811aff','Violet']],'vbg',()=>{});
+const IDEAS=[
+ {t:'Rage quit',d:'Monster voice + air horn',cap:'GG',fx:'monster',snd:'airhorn',pos:'end'},
+ {t:'Bruh moment',d:'Robot voice + ba dum tss',cap:'BRUH',fx:'robot',snd:'rimshot',pos:'end'},
+ {t:'Victory',d:'Chipmunk + applause',cap:'EZ WIN',fx:'chipmunk',snd:'applause',pos:'mix'},
+ {t:'Epic fail',d:'Your voice + sad trombone',cap:'NOPE',fx:'original',snd:'trombone',pos:'end'},
+ {t:'Pew pew',d:'Alien voice + laser',cap:'PEW PEW',fx:'alien',snd:'laser',pos:'start'},
+ {t:'Plot twist',d:'Cave echo + boing',cap:'WAIT WHAT',fx:'cave',snd:'boing',pos:'end'}];
+$('ideas').innerHTML=IDEAS.map((v,i)=>`<button class="idea" data-i="${i}" aria-pressed="false"><b>${v.t}</b><span>${v.d}</span></button>`).join('');
+function syncChips(){for(const[el,key]of[['fxChips','fx'],['sndChips','snd'],['posChips','pos'],['badgeChips','badge'],['vbgChips','vbg']])for(const c of $(el).children)c.setAttribute('aria-pressed',c.dataset.v===st[key])}
+function applyIdea(i,rb=true){const v=IDEAS[i];Object.assign(st,{caption:v.cap,fx:v.fx,snd:v.snd,pos:v.pos});$('caption').value=v.cap;
+  for(const b of $('ideas').children)b.setAttribute('aria-pressed',b.dataset.i==i);syncChips();document.fonts.load('40px Anton').finally(compose);if(rb)rebuild()}
+$('ideas').onclick=e=>{const b=e.target.closest('.idea');if(b){applyIdea(+b.dataset.i);status(IDEAS[b.dataset.i].t+' set. Add your photo and voice.')}};
+$('play').onclick=async()=>{if(busy)return;busy=true;await AC().resume();const f=(l,t)=>render(l,t);if(finalBuf)await play(finalBuf,{onFrame:f});else await idle(1.5,f);render();busy=false};
+let tolT;$('tol').oninput=e=>{st.tol=+e.target.value;clearTimeout(tolT);tolT=setTimeout(()=>{if(W){pushUndo();autoCut()}},120)};
+$('border').oninput=e=>{st.border=+e.target.value;compose()};
+$('bcolor').oninput=e=>{st.bcolor=e.target.value;compose()};
+$('caption').oninput=e=>{st.caption=e.target.value.trim();document.fonts.load('40px Anton').finally(compose)};
+$('bsize').oninput=e=>{st.bsize=+e.target.value};
+$('brushRow').onclick=e=>{const b=e.target.closest('[data-brush]');if(!b)return;st.brush=b.dataset.brush;for(const c of $('brushRow').querySelectorAll('[data-brush]'))c.setAttribute('aria-pressed',c===b)};
+$('editBtn').onclick=()=>{st.edit=!st.edit;$('editBtn').setAttribute('aria-pressed',st.edit);$('editBtn').textContent=st.edit?'Done':'Touch up';$('brushRow').classList.toggle('hide',!st.edit);pv.classList.toggle('edit',st.edit);if(!st.edit)refreshCut();else render()};
+$('undoBtn').onclick=()=>{const c=hist.pop();if(!c)return;const m=mask.getContext('2d');m.clearRect(0,0,W,H);m.drawImage(c,0,0);refreshCut();if(st.edit)render()};
+$('imgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f);setImage(b,b.width,b.height);$('sampleNote').classList.add('hide');status('Background removed. Use Touch up or AI cut-out for busy photos.')}catch(_){status('Could not open that image.')}};
+$('aiBtn').onclick=async()=>{
+  if(busy||!W)return;busy=true;status('Loading AI model (first run downloads ~40 MB)…');
+  try{
+    const mod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+    const out=await mod.removeBackground(await toBlob(src,'image/png'),{progress:(k,c,t)=>status('AI model '+Math.round(c/t*100)+'%')});
+    const bm=await createImageBitmap(out);pushUndo();const m=mask.getContext('2d');m.globalCompositeOperation='copy';m.drawImage(bm,0,0,W,H);m.globalCompositeOperation='source-over';refreshCut();status('AI cut-out done.');
+  }catch(e){status('AI cut-out cannot load in this view. Auto edges and Touch up still work; the hosted version runs the AI model.')}
+  busy=false;
+};
+let rec=null,recT;
+$('recBtn').onclick=async()=>{
+  if(rec){rec.stop();return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){$('micNote').classList.remove('hide');status('Microphone not available here.');return}
+  const ch=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>ch.push(e.data);
+  rec.onstop=()=>{clearInterval(recT);stream.getTracks().forEach(t=>t.stop());const blob=new Blob(ch,{type:rec.mimeType});rec=null;$('recBtn').classList.remove('on');$('recBtn').textContent='● Record (5 s)';useAudio(blob)};
+  rec.start();$('recBtn').classList.add('on');let left=MAX;$('recBtn').textContent='■ Recording… '+MAX;
+  recT=setInterval(()=>{left--;$('recBtn').textContent=`■ Recording… ${left}`;if(left<=0&&rec)rec.stop()},1000);
+};
+$('audIn').onchange=e=>{const f=e.target.files[0];if(f)useAudio(f)};
+$('clrVoice').onclick=()=>{rawX=null;rebuild();status('Voice cleared.')};
+
+/* ---------- sample ---------- */
+{
+  const c=mk(700,700),g=c.getContext('2d');g.fillStyle='#bfe3ff';g.fillRect(0,0,700,700);
+  g.lineWidth=14;g.strokeStyle='#111114';
+  g.beginPath();g.arc(350,370,200,0,7);g.fillStyle='#ffd23f';g.fill();g.stroke();
+  g.beginPath();g.arc(350,370,212,Math.PI*1.02,Math.PI*1.98);g.lineWidth=30;g.stroke();g.lineWidth=14;
+  for(const x of[138,562]){g.beginPath();g.roundRect(x-42,300,84,140,30);g.fillStyle='#00fff6';g.fill();g.stroke()}
+  for(const x of[285,415]){g.beginPath();g.ellipse(x,335,22,30,0,0,7);g.fillStyle='#111114';g.fill();g.beginPath();g.arc(x+7,325,7,0,7);g.fillStyle='#fff';g.fill()}
+  g.beginPath();g.ellipse(350,450,62,48,0,0,Math.PI);g.closePath();g.fillStyle='#7a1430';g.fill();g.stroke();
+  st.caption='';setImage(c,700,700);
+  st.caption='';
+}
+Promise.all([document.fonts.load('900 16px Unbounded'),document.fonts.load('800 9px Inter'),document.fonts.load('40px Anton')]).finally(compose);
+rebuild();
+status('Choose a photo, record 5 seconds, create the sticker.');
+}
+</script>
+</body>
+</html>
