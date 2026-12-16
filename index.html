@@ -118,9 +118,9 @@ details.more .step{background:none;border:0;padding:0;margin-bottom:18px}
 <section class="step" id="s2" aria-labelledby="h2s">
   <h2 id="h2s"><b>2</b>Record 5 seconds</h2>
   <button class="btn rec big" id="recBtn">● Record (5 s)</button>
-  <p class="note hide" id="micNote">The microphone is blocked in this view. Upload a voice memo instead, or open the hosted version.</p>
+  <p class="note hide" id="micNote">The microphone is blocked. On iPhone: Settings → Safari → Microphone → Allow, then reload. Or upload a voice memo.</p>
   <div class="row"><span class="lbl">Voice changer</span><span id="fxChips" class="row"></span></div>
-  <div class="row"><label class="btn file">Upload a voice memo instead<input type="file" id="audIn" accept="audio/*,video/*"></label><input type="file" id="capIn" accept="audio/*" capture class="hide" aria-hidden="true" tabindex="-1"></div>
+  <div class="row"><label class="btn file">Upload a voice memo instead<input type="file" id="audIn" accept="audio/*,video/*"></label></div>
 </section>
 
 <section class="step" id="s3" aria-labelledby="h3s">
@@ -502,13 +502,13 @@ $('aiBtn').onclick=async()=>{
 let rec=null,recT;
 $('recBtn').onclick=async()=>{
   if(rec){rec.stop();return}
-  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){$('micNote').classList.remove('hide');status('Opening your phone recorder…');try{$('capIn').click()}catch(_){}return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){$('micNote').classList.remove('hide');status('Microphone not available here.');return}
   const ch=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>ch.push(e.data);
   rec.onstop=()=>{clearInterval(recT);stream.getTracks().forEach(t=>t.stop());const blob=new Blob(ch,{type:rec.mimeType});rec=null;$('recBtn').classList.remove('on');$('recBtn').textContent='● Record (5 s)';useAudio(blob)};
   rec.start();$('recBtn').classList.add('on');let left=MAX;$('recBtn').textContent='■ Recording… '+MAX;
   recT=setInterval(()=>{left--;$('recBtn').textContent=`■ Recording… ${left}`;if(left<=0&&rec)rec.stop()},1000);
 };
-$('audIn').onchange=$('capIn').onchange=e=>{const f=e.target.files[0];if(f)useAudio(f)};
+$('audIn').onchange=e=>{const f=e.target.files[0];if(f)useAudio(f)};
 $('clrVoice').onclick=()=>{rawX=null;rebuild();status('Voice cleared.')};
 
 /* ---------- sample ---------- */
