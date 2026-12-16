@@ -127,10 +127,11 @@ details.more .step{background:none;border:0;padding:0;margin-bottom:18px}
   <h2 id="h3s"><b>3</b>WhatsApp sticker</h2>
   <button class="btn pri big" id="mkBtn">Create WhatsApp sticker</button>
   <div class="done hide" id="done">
-    <button class="btn pri big hide" id="shareBtn">Open in WhatsApp</button>
-    <button class="btn big" id="dlBtn">Download sticker (MP4 with sound)</button>
+    <button class="btn pri big" id="saveBtn">Save to gallery</button>
+    <p class="note" id="saveHint"></p>
+    <button class="btn big hide" id="shareBtn">Send on WhatsApp</button>
     <ol class="how">
-      <li>In WhatsApp: sticker keyboard → <b>Create</b> → pick this file.</li>
+      <li>In WhatsApp: sticker keyboard → <b>Create</b> → pick the video from your gallery.</li>
       <li>Tap the sound button → <b>Original sound</b> → send.</li>
     </ol>
   </div>
@@ -448,15 +449,25 @@ $('exAudio').onclick=()=>guard('Recording clip…',async()=>{if(!finalBuf){statu
 $('exSound').onclick=()=>guard('Recording sound sticker, keep this tab open…',async()=>{if(!finalBuf){status('Add a voice or a sound first.');return}const{blob,ext}=await videoBlob(false);if(ext==='webm')status('This browser cannot make H.264 MP4, so it made a WebM that WhatsApp may reject. Use Chrome or Safari.');await save('voicemod-sound-sticker.'+ext,blob)});
 $('exVideo').onclick=()=>guard('Recording video, keep this tab open…',async()=>{const{blob,ext}=await videoBlob(true);await save('voicemod-promo-clip.'+ext,blob)});
 let made=null;
+const UA=navigator.userAgent,isIOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isAndroid=/Android/i.test(UA);
+const canShareFile=f=>!!(navigator.canShare&&navigator.canShare({files:[f]}));
+$('saveBtn').textContent=isIOS?'Save to Photos':isAndroid?'Save to gallery':'Download sticker (MP4)';
 $('mkBtn').onclick=()=>guard('Creating your sticker…',async()=>{
   if(!finalBuf){status('Record your voice first (step 2).');return}
-  const v=await videoBlob(false);made=new File([v.blob],'voicemod-sticker.'+v.ext,{type:v.ext==='mp4'?'video/mp4':'video/webm'});
+  const v=await videoBlob(false),ts=new Date(),stamp=`${ts.getFullYear()}${String(ts.getMonth()+1).padStart(2,'0')}${String(ts.getDate()).padStart(2,'0')}-${String(ts.getHours()).padStart(2,'0')}${String(ts.getMinutes()).padStart(2,'0')}${String(ts.getSeconds()).padStart(2,'0')}`;
+  made=new File([v.blob],`voicemod-sticker-${stamp}.${v.ext}`,{type:v.ext==='mp4'?'video/mp4':'video/webm'});
   $('done').classList.remove('hide');
-  if(navigator.canShare&&navigator.canShare({files:[made]}))$('shareBtn').classList.remove('hide');
-  status('Sticker ready.');
+  $('saveHint').textContent=isIOS?'In the menu that opens, tap “Save Video”. It goes to your Photos.':isAndroid?'It saves to your Downloads folder and shows up in your gallery.':'';
+  if(canShareFile(made))$('shareBtn').classList.remove('hide');
+  status('Sticker ready. Save it to your gallery.');
 });
+$('saveBtn').onclick=async()=>{
+  if(!made)return;
+  if(isIOS&&canShareFile(made)){try{await navigator.share({files:[made]});status('Saved. Now open WhatsApp → Create → pick it from Photos.')}catch(e){status(e&&e.name==='AbortError'?'Cancelled.':'Could not open the save menu. Try again.')}return}
+  await save(made.name,made);
+  if(isAndroid)status('Saved to Downloads. Find it in your gallery, then use it in WhatsApp → Create.');
+};
 $('shareBtn').onclick=async()=>{if(!made)return;try{await navigator.share({files:[made]});status('Now in WhatsApp: Create → pick it → Original sound.')}catch(e){status('Share cancelled.')}};
-$('dlBtn').onclick=()=>{if(made)save(made.name,made)};
 const markDirty=()=>{made=null;$('done').classList.add('hide')};
 /* ---------- controls ---------- */
 function chips(el,list,key,cb){
