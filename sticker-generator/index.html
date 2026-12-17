@@ -51,6 +51,24 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:24px
 #dur{font-weight:700;font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
 #status{font-size:14px;color:var(--aq);min-height:22px}
 .sample{font-size:13px;color:var(--mut)}
+@media(max-width:899px){
+  header{padding:14px 16px 18px}
+  header .in{gap:8px}
+  header h1{font-size:26px;margin-top:2px}
+  header p{font-size:15px;line-height:1.4}
+  .brand img{width:132px;height:auto}
+  main{padding:0 12px 40px;gap:12px}
+  .stage{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:6px 12px;border-bottom:1px solid var(--s2)}
+  .cv{grid-row:span 2;border-radius:12px}
+  .bar{gap:10px;flex-wrap:nowrap}
+  #wave{display:none}
+  .play{width:52px;height:52px}
+  #status{font-size:13px;line-height:1.35;align-self:start;min-height:0}
+  .sample{display:none}
+  .step{padding:16px}
+  .ex{padding:10px 12px}
+  .ex p{font-size:14px}
+}
 </style>
 <main>
 <section class="stage" aria-label="Preview">
@@ -653,6 +671,10 @@ $('chRec').onclick=()=>setMode('rec');$('chSnd').onclick=()=>setMode('snd');
 $('exPlay').onclick=()=>$('play').click();
 $('next2').onclick=()=>go(3);
 $('againBtn').onclick=()=>go(1);
+async function initExample(){
+  try{rawSR=48000;rawX=await synthHello(48000);st.fx='robot';syncChips();await rebuild();if(!finalBuf)throw new Error('no audio');status('Example ready. Tap play to hear it, then upload your photo.')}
+  catch(e){status('Tap play to hear the example.')}
+}
 async function synthHello(sr){
   const dur=1.25,oc=new OfflineAudioContext(1,Math.ceil(sr*dur),sr);
   const src=oc.createOscillator();src.type='sawtooth';
@@ -742,7 +764,7 @@ function syncChips(){for(const[el,key]of[['fxChips','fx'],['sndChips','snd'],['p
 function applyIdea(i,rb=true){const v=IDEAS[i];Object.assign(st,{caption:v.cap,fx:v.fx,snd:v.snd,pos:v.pos});$('caption').value=v.cap;
   for(const b of $('ideas').children)b.setAttribute('aria-pressed',b.dataset.i==i);syncChips();document.fonts.load('40px Anton').finally(compose);if(rb)rebuild()}
 $('ideas').onclick=e=>{const b=e.target.closest('.idea');if(b){applyIdea(+b.dataset.i);status(IDEAS[b.dataset.i].t+' set. Add your photo and voice.')}};
-$('play').onclick=async()=>{if(busy)return;busy=true;await AC().resume();const f=(l,t)=>render(l,t);if(finalBuf)await play(finalBuf,{onFrame:f});else await idle(1.5,f);render();busy=false};
+$('play').onclick=async()=>{if(busy)return;busy=true;await AC().resume();if(!finalBuf&&example&&!st.mode){await initExample()}const f=(l,t)=>render(l,t);if(finalBuf)await play(finalBuf,{onFrame:f});else await idle(1.5,f);render();busy=false};
 let tolT;$('tol').oninput=e=>{st.tol=+e.target.value;st.cut='simple';syncChips();clearTimeout(tolT);tolT=setTimeout(()=>{if(W){pushUndo();autoCut()}},120)};
 $('border').oninput=e=>{st.border=+e.target.value;compose()};
 $('bcolor').oninput=e=>{st.bcolor=e.target.value;compose()};
@@ -788,7 +810,7 @@ $('clrVoice').onclick=()=>{rawX=null;rebuild();status('Voice cleared.')};
   st.cut='simple';st.caption='HELLO!';st.prop='santa';$('caption').value='HELLO!';$('propRow').classList.remove('hide');setImage(c,700,700);st.cut='ai';syncChips();
 }
 Promise.all([document.fonts.load('900 16px Unbounded'),document.fonts.load('800 9px Inter'),document.fonts.load('40px Anton')]).finally(compose);
-(async()=>{rawSR=48000;rawX=await synthHello(48000);st.fx='robot';syncChips();await rebuild();status('Example ready. Tap play to hear it, then upload your photo.')})();
+initExample();
 }
 </script>
 </body>
