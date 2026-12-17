@@ -80,7 +80,7 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:24px
   <div class="cv"><canvas id="pv" width="512" height="512" aria-label="Sticker preview. Tap to hear it."></canvas><span class="exTag" id="exTag">EXAMPLE</span><button class="play" id="play" type="button" aria-label="Play the sticker sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
   <div class="bar"><canvas id="wave" width="600" height="112" aria-hidden="true"></canvas><span>Tap ▶ to hear the sticker ·</span><span id="dur">0.0 / 5 s</span></div>
   <div class="tools"><button class="btn" id="gUndo" type="button" disabled>↶ Undo</button><button class="btn" id="gReset" type="button">⟲ Start over</button></div>
-  <div class="sample" style="display:block;text-align:center;opacity:.6">Version 10</div>
+  <div class="sample" style="display:block;text-align:center;opacity:.6">Version 11</div>
   <div id="status" role="status" aria-live="polite"></div>
   <div class="sample hide" id="sampleNote"></div>
 </section>
@@ -393,6 +393,7 @@ function drawOverlay(c,kind){
     else{c.beginPath();for(let a=0;a<8;a++){const rr=a%2?r*.35:r,ang=a*Math.PI/4;c.lineTo(x+Math.cos(ang)*rr,y+Math.sin(ang)*rr)}c.closePath();c.fillStyle=k%2?'#eafe04':'#00fff6';c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke()}}
   c.restore();
 }
+window.addEventListener('error',e=>{try{status('Error: '+(e.message||'unknown'))}catch(_){}});window.addEventListener('unhandledrejection',e=>{try{status('Error: '+((e.reason&&e.reason.message)||e.reason||'unknown'))}catch(_){}});
 /* ---------- talking mouth (MediaPipe face landmarks) ---------- */
 let face=null,faceBusy=false,fl=null;
 const UPPER=[78,191,80,81,82,13,312,311,310,415,308],LOWER=[78,95,88,178,87,14,317,402,318,324,308],JAW=[288,397,365,379,378,400,377,152,148,176,149,150,136,172,58];
@@ -401,8 +402,9 @@ async function detectFace(){
   try{
     if(!fl){const v=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs');
       const fs=await v.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm');
-      fl=await v.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:1})}
-    const r=fl.detect(src),lm=r&&r.faceLandmarks&&r.faceLandmarks[0];
+      fl=await v.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'CPU'},runningMode:'IMAGE',numFaces:1})}
+    const k=Math.min(1,480/Math.max(W,H)),sm=mk(Math.round(W*k),Math.round(H*k));sm.getContext('2d').drawImage(src,0,0,sm.width,sm.height);
+    const r=fl.detect(sm),lm=r&&r.faceLandmarks&&r.faceLandmarks[0];try{fl.close()}catch(_){}fl=null;
     if(!lm){face=null;st.talk='off';syncChips();status('No face found in this photo, so the mouth can’t talk. Try a photo of a face, from the front.')}
     else{face={src,pts:lm.map(p=>({x:p.x*W,y:p.y*H}))};status('Face found. Tap ▶ to see it talk.');render()}
   }catch(e){face=null;st.talk='off';syncChips();status('Talking mouth is not available here ('+(e&&e.message||e)+').')}
@@ -633,7 +635,8 @@ function drawWave(){
 async function useAudio(blob){
   pushHist();
   status('Processing voice…');
-  try{const b=await AC().decodeAudioData(await blob.arrayBuffer());rawSR=b.sampleRate;rawX=trim(mono(b),rawSR);await rebuild();if(st.mode==='rec'){$('fxWrap').classList.remove('hide');status('Voice ready. Try the voices below, then Next.')}else status('Sound ready. Tap play, then Next.')}
+  try{const ab=await blob.arrayBuffer();const dec=c=>new Promise((res,rej)=>{let t=setTimeout(()=>rej(new Error('decode timeout')),8000);try{const pr=c.decodeAudioData(ab.slice(0),b=>{clearTimeout(t);res(b)},e=>{clearTimeout(t);rej(e||new Error('decode failed'))});if(pr&&pr.then)pr.then(b=>{clearTimeout(t);res(b)},e=>{clearTimeout(t);rej(e)})}catch(e){clearTimeout(t);rej(e)}});
+    let b;try{b=await dec(new OfflineAudioContext(1,1,44100))}catch(_){b=await dec(AC())}rawSR=b.sampleRate;rawX=trim(mono(b),rawSR);await rebuild();if(st.mode==='rec'){$('fxWrap').classList.remove('hide');status('Voice ready. Try the voices below, then Next.')}else status('Sound ready. Tap play, then Next.')}
   catch(e){status('Could not read that audio file. Try an m4a, mp3, ogg or wav.')}
 }
 function level(an,buf){an.getFloatTimeDomainData(buf);let s=0;for(const v of buf)s+=v*v;return Math.min(1,Math.sqrt(s/buf.length)*4)}
@@ -905,14 +908,35 @@ async function aiCut(){
 }
 $('aiBtn').onclick=()=>{st.cut='ai';syncChips();pushUndo();aiCut()};
 let rec=null,recT;
+/* Recording: capture raw audio samples directly (no MediaRecorder / decoding; reliable on iPhone Safari) */
 $('recBtn').onclick=async()=>{
   if(rec){rec.stop();return}
+  const a=AC();try{a.resume()}catch(_){}
   setSession('play-and-record');
-  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){$('micNote').classList.remove('hide');status('Microphone not available here.');return}
-  const ch=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>ch.push(e.data);
-  rec.onstop=()=>{clearInterval(recT);stream.getTracks().forEach(t=>t.stop());const blob=new Blob(ch,{type:rec.mimeType});rec=null;$('recBtn').classList.remove('on');$('recBtn').textContent='● Record (5 s)';useAudio(blob)};
-  rec.start();$('recBtn').classList.add('on');let left=MAX;$('recBtn').textContent='■ Recording… '+MAX;
-  recT=setInterval(()=>{left--;$('recBtn').textContent=`■ Recording… ${left}`;if(left<=0&&rec)rec.stop()},1000);
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){$('micNote').classList.remove('hide');status('Microphone not available here.');return}
+  try{await a.resume()}catch(_){}
+  const sr=a.sampleRate,chunks=[];let total=0,done=false;
+  const node=a.createMediaStreamSource(stream);
+  const sp=a.createScriptProcessor?a.createScriptProcessor(4096,1,1):null;
+  if(!sp){stream.getTracks().forEach(t=>t.stop());status('Recording is not supported in this browser. Upload a voice memo instead.');return}
+  const sink=a.createGain();sink.gain.value=0;
+  sp.onaudioprocess=e=>{if(done)return;const d=e.inputBuffer.getChannelData(0);chunks.push(new Float32Array(d));total+=d.length;if(total>=sr*MAX)rec.stop()};
+  node.connect(sp);sp.connect(sink);sink.connect(a.destination);
+  const finish=()=>{
+    if(done)return;done=true;clearInterval(recT);
+    try{node.disconnect();sp.disconnect();sink.disconnect()}catch(_){}
+    stream.getTracks().forEach(t=>t.stop());rec=null;
+    $('recBtn').classList.remove('on');$('recBtn').textContent='● Record (5 s)';
+    const x=new Float32Array(total);let o=0;for(const c of chunks){x.set(c,o);o+=c.length}
+    let pk=0;for(let k=0;k<x.length;k+=8)pk=Math.max(pk,Math.abs(x[k]));
+    if(total<sr*.2||pk<.003){status('Nothing was heard. Check the microphone permission and try again.');return}
+    pushHist();rawSR=sr;rawX=trim(x,sr);
+    status('Processing your voice…');
+    setTimeout(async()=>{await rebuild();if(st.mode==='rec'){$('fxWrap').classList.remove('hide');status('Voice ready. Try the voices below, then Next.')}},30);
+  };
+  rec={stop:finish};
+  $('recBtn').classList.add('on');let left=MAX;$('recBtn').textContent='■ Recording… '+MAX+' (tap to stop)';
+  recT=setInterval(()=>{left--;$('recBtn').textContent=`■ Recording… ${left} (tap to stop)`;if(left<=0&&rec)rec.stop()},1000);
 };
 $('audIn').onchange=e=>{const f=e.target.files[0];if(f)useAudio(f)};
 $('clrVoice').onclick=()=>{rawX=null;rebuild();status('Voice cleared.')};
