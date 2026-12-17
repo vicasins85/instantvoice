@@ -80,7 +80,7 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:24px
   <div class="cv"><canvas id="pv" width="512" height="512" aria-label="Sticker preview. Tap to hear it."></canvas><span class="exTag" id="exTag">EXAMPLE</span><div class="loader" aria-hidden="true"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span class="ldMsg" id="ldMsg">Working…</span><span class="ldSub">Just a moment</span></div><button class="play" id="play" type="button" aria-label="Play the sticker sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
   <div class="bar"><canvas id="wave" width="600" height="112" aria-hidden="true"></canvas><span>Tap ▶ to hear the sticker ·</span><span id="dur">0.0 / 5 s</span></div>
   <div class="tools"><button class="btn" id="gUndo" type="button" disabled>↶ Undo</button><button class="btn" id="gReset" type="button">⟲ Start over</button></div>
-  <div class="sample" id="verLbl" style="display:block;text-align:center;opacity:.6;cursor:pointer">Version 15 stable · <u>diagnostics</u></div><pre id="logBox" class="hide" style="white-space:pre-wrap;font-size:11px;background:#111;color:#9f9;padding:8px;border-radius:8px;max-height:260px;overflow:auto"></pre>
+  <div class="sample" id="verLbl" style="display:block;text-align:center;opacity:.6;cursor:pointer">Version 16 stable · <u>diagnostics</u></div><pre id="logBox" class="hide" style="white-space:pre-wrap;font-size:11px;background:#111;color:#9f9;padding:8px;border-radius:8px;max-height:260px;overflow:auto"></pre>
   <div id="status" role="status" aria-live="polite"></div>
   <div class="sample hide" id="sampleNote"></div>
 </section>
@@ -2732,7 +2732,7 @@ async function fastVideo(){
   let err=null;
   const ve=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>err=e});ve.configure(vcfg);
   let nA=0,nV=0;const ASC=new Uint8Array([0x11,0x88]);
-  const ae=new AudioEncoder({output:(c,m)=>{if(nA===0&&!(m&&m.decoderConfig&&m.decoderConfig.description))m={decoderConfig:{codec:'mp4a.40.2',sampleRate:R,numberOfChannels:1,description:ASC}};nA++;muxer.addAudioChunk(c,m)},error:e=>err=e});ae.configure(acfg);
+  const ae=new AudioEncoder({output:(c,m)=>{if(nA===0){if(m&&m.decoderConfig&&m.decoderConfig.description){try{const d=new Uint8Array(m.decoderConfig.description.buffer||m.decoderConfig.description);log('encoder description '+[...d].map(b=>b.toString(16).padStart(2,'0')).join(' '))}catch(_){}}m={decoderConfig:{codec:'mp4a.40.2',sampleRate:R,numberOfChannels:1,description:ASC}}}else m=undefined;nA++;try{const u=new Uint8Array(c.byteLength);c.copyTo(u);if(u[0]===0xFF&&(u[1]&0xF0)===0xF0){const hl=(u[1]&1)?7:9;if(nA===1)log('stripping ADTS headers');c=new EncodedAudioChunk({type:c.type,timestamp:c.timestamp,duration:c.duration,data:u.subarray(hl)})}}catch(_){}muxer.addAudioChunk(c,m)},error:e=>err=e});ae.configure(acfg);
   V=S;vc=mk(V,V);vx=vc.getContext('2d');
   const env=envOf(finalBuf),dur=finalBuf.duration+.15,n=Math.ceil(dur*fps);
   for(let i=0;i<n;i++){const t=i/fps;vframe(env[Math.floor(t*60)]||0,t,0);const f=new VideoFrame(vc,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});ve.encode(f,{keyFrame:i%60===0});f.close();if(ve.encodeQueueSize>8)await new Promise(r=>setTimeout(r,0))}
