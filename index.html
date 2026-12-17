@@ -43,6 +43,7 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:24px
 .stage{display:grid;gap:12px}
 .cv{position:relative;width:100%;aspect-ratio:1;border-radius:16px;overflow:hidden;background-color:#1a1f1f;background-image:linear-gradient(45deg,#232929 25%,transparent 25%,transparent 75%,#232929 75%),linear-gradient(45deg,#232929 25%,transparent 25%,transparent 75%,#232929 75%);background-size:28px 28px;background-position:0 0,14px 14px;border:1px solid var(--line)}
 #pv{width:100%;height:100%;display:block;touch-action:none}
+#pv{cursor:pointer}
 #pv.edit{cursor:crosshair}
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .play{width:56px;height:56px;border-radius:50%;border:0;background:var(--aq);color:#040606;display:grid;place-items:center;cursor:pointer;flex:none}
@@ -52,32 +53,28 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:24px
 #status{font-size:14px;color:var(--aq);min-height:22px}
 .sample{font-size:13px;color:var(--mut)}
 @media(max-width:899px){
-  header{padding:14px 16px 18px}
-  header .in{gap:8px}
-  header h1{font-size:26px;margin-top:2px}
-  header p{font-size:15px;line-height:1.4}
+  header{padding:12px 16px 14px}
+  header .in{gap:6px}
+  header h1{font-size:24px;margin-top:2px}
+  header p{display:none}
   .brand img{width:132px;height:auto}
-  main{padding:0 12px 40px;gap:12px}
-  .stage{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:6px 12px;border-bottom:1px solid var(--s2)}
-  .cv{grid-row:span 2;border-radius:12px}
-  .bar{gap:10px;flex-wrap:nowrap}
-  #wave{display:none}
-  .play{width:52px;height:52px}
-  #status{font-size:13px;line-height:1.35;align-self:start;min-height:0}
-  .sample{display:none}
+  main{padding:12px 12px 40px;gap:14px}
+  .cv{width:min(100%,330px);justify-self:center}
   .step{padding:16px}
-  .ex{padding:10px 12px}
-  .ex p{font-size:14px}
 }
+.stage{justify-items:stretch}
+.cv .play{position:absolute;left:14px;bottom:14px;width:64px;height:64px;box-shadow:0 0 0 6px rgba(0,255,246,.22),0 4px 14px rgba(0,0,0,.5);z-index:2}
+.cv .play svg{width:28px;height:28px}
+.cv .play.on{animation:pulse 1s infinite}
+.exTag{position:absolute;top:12px;left:12px;background:var(--vi);color:#fff;font:800 12px Inter,sans-serif;letter-spacing:.08em;padding:6px 10px;border-radius:6px;z-index:2}
+.bar{justify-content:center;gap:8px;color:var(--mut);font-size:14px}
+#wave{display:none}
+#status{text-align:center}
 </style>
 <main>
 <section class="stage" aria-label="Preview">
-  <div class="cv"><canvas id="pv" width="512" height="512" aria-label="Sticker preview"></canvas></div>
-  <div class="bar">
-    <button class="play" id="play" aria-label="Play sticker sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button>
-    <canvas id="wave" width="600" height="112" aria-label="Sound waveform"></canvas>
-    <span id="dur">0.0 / 5 s</span>
-  </div>
+  <div class="cv"><canvas id="pv" width="512" height="512" aria-label="Sticker preview. Tap to hear it."></canvas><span class="exTag" id="exTag">EXAMPLE</span><button class="play" id="play" type="button" aria-label="Play the sticker sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
+  <div class="bar"><canvas id="wave" width="600" height="112" aria-hidden="true"></canvas><span>Tap ▶ to hear the sticker ·</span><span id="dur">0.0 / 5 s</span></div>
   <div id="status" role="status" aria-live="polite"></div>
   <div class="sample hide" id="sampleNote"></div>
 </section>
@@ -132,23 +129,19 @@ details.more .step{background:none;border:0;padding:0;margin-bottom:18px}
 #fxChips{max-height:none}
 </style>
 <style>
-.wiz{display:grid;gap:16px}
-.stepper{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.stepper button{min-height:48px;border-radius:8px;border:1px solid var(--line);background:var(--s1);color:var(--mut);font:700 13px/1.2 Inter,sans-serif;cursor:pointer;padding:6px 4px}
-.stepper button b{display:block;font:900 15px Unbounded,sans-serif}
+.wiz{display:grid;gap:14px}
+.stepper{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stepper button{min-height:46px;border-radius:8px;border:1px solid var(--line);background:var(--s1);color:var(--mut);font:700 14px/1.2 Inter,sans-serif;cursor:pointer;padding:6px 4px}
+.stepper button b{font:900 14px Unbounded,sans-serif;margin-right:6px}
 .stepper button[aria-current=step]{background:var(--aq);border-color:var(--aq);color:#040606}
 .stepper button.ok{color:var(--ink);border-color:var(--aq)}
-.ex{display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,#3a0c80,#1a1f1f);border:1px solid var(--vi);border-radius:12px;padding:12px 14px}
-.ex p{margin:0;font-size:15px;flex:1}
-.ex .btn{flex:none}
-.panel{display:grid;gap:14px}
 .sub{border-top:1px solid var(--s2);padding-top:14px;display:grid;gap:12px}
 .sub h3{margin:0;font:900 14px Unbounded,sans-serif;text-transform:uppercase;color:var(--aq)}
 .choice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.choice button{min-height:96px;border-radius:12px;border:2px solid var(--line);background:var(--s2);color:var(--ink);cursor:pointer;display:grid;place-items:center;gap:4px;padding:10px;font:900 15px/1.2 Unbounded,sans-serif;text-transform:uppercase}
+.choice button{min-height:92px;border-radius:12px;border:2px solid var(--line);background:var(--s2);color:var(--ink);cursor:pointer;display:grid;place-items:center;gap:4px;padding:10px;font:900 15px/1.2 Unbounded,sans-serif;text-transform:uppercase}
 .choice button small{font:400 13px Inter,sans-serif;text-transform:none;color:var(--mut)}
 .choice button[aria-pressed=true]{border-color:var(--aq);background:#06302f}
-.nav{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.nav{display:flex;gap:10px;flex-wrap:wrap}
 .nav .btn{min-height:52px}
 .nav .next{flex:1;justify-content:center}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
@@ -159,33 +152,31 @@ ol.guide li{counter-increment:g;display:grid;grid-template-columns:34px minmax(0
 ol.guide li::before{content:counter(g);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--aq);color:#040606;font:900 13px Unbounded,sans-serif}
 ol.guide b{color:var(--aq)}
 .ready{display:flex;gap:12px;align-items:center;background:#06302f;border:1px solid var(--aq);border-radius:12px;padding:12px 14px;font-weight:700}
+details.more2 summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:32px}
 </style>
 <div class="wiz">
 <nav class="stepper" aria-label="Steps">
-  <button data-go="1" aria-current="step"><b>1</b>Image</button>
+  <button data-go="1" aria-current="step"><b>1</b>Photo</button>
   <button data-go="2"><b>2</b>Sound</button>
-  <button data-go="3"><b>3</b>Create</button>
-  <button data-go="4"><b>4</b>Send</button>
+  <button data-go="3"><b>3</b>Send</button>
 </nav>
 
-<div class="ex" id="exBanner"><p><b>This is an example.</b> Tap play to hear it, then make your own.</p><button class="btn pri" id="exPlay" type="button">▶ Play</button></div>
-
 <section class="step" id="s1" data-step="1" aria-labelledby="h1s">
-  <h2 id="h1s"><b>1</b>Upload a photo</h2>
+  <h2 id="h1s"><b>1</b>Choose a photo</h2>
   <label class="btn pri file big">Choose or take a photo<input type="file" id="imgIn" accept="image/*"></label>
   <div class="sub hide" id="editImg">
-    <h3>Edit your image</h3>
+    <h3>Make it fun (optional)</h3>
     <div class="row"><span class="lbl">Background</span><span id="cutChips" class="row"></span></div>
-    <div class="row"><span class="lbl">Look</span><span id="lookChips" class="row"></span></div>
-    <div class="row"><span class="lbl">Fun extras</span><span id="propChips" class="row"></span></div>
-    <div class="row hide" id="propRow"><span class="lbl">Size. Drag the extra on the preview to move it.</span><input type="range" id="propS" min="50" max="180" value="100" aria-label="Extra size"><button class="btn" id="propReset" type="button">Reset position</button></div>
-    <div class="row"><span class="lbl">Text</span><input type="text" id="caption" maxlength="28" placeholder="e.g. NOPE" aria-label="Caption"></div>
-    <div class="row"><span class="lbl">Border</span><input type="range" id="border" min="0" max="28" value="14" aria-label="Border width"><input type="color" id="bcolor" value="#ffffff" aria-label="Border colour"></div>
-    <div class="row"><span class="lbl">Voicemod badge</span><span id="badgeChips" class="row"></span></div>
-    <details><summary class="note" style="cursor:pointer">Fix the cut-out by hand</summary>
-      <div class="panel" style="margin-top:10px">
+    <div class="row"><span class="lbl">Add something</span><span id="propChips" class="row"></span></div>
+    <div class="row hide" id="propRow"><span class="lbl">Size. Drag it on the sticker to move it.</span><input type="range" id="propS" min="50" max="180" value="100" aria-label="Extra size"><button class="btn" id="propReset" type="button">Reset</button></div>
+    <div class="row"><span class="lbl">Text</span><input type="text" id="caption" maxlength="28" placeholder="e.g. NOPE" aria-label="Text on the sticker"></div>
+    <details class="more2"><summary>More edits</summary>
+      <div class="panel" style="display:grid;gap:12px;margin-top:10px">
+      <div class="row"><span class="lbl">Look</span><span id="lookChips" class="row"></span></div>
+      <div class="row"><span class="lbl">Border</span><input type="range" id="border" min="0" max="28" value="14" aria-label="Border width"><input type="color" id="bcolor" value="#ffffff" aria-label="Border colour"></div>
+      <div class="row"><span class="lbl">Voicemod badge</span><span id="badgeChips" class="row"></span></div>
       <div class="row"><button class="btn" id="aiBtn" type="button">Redo AI cut-out</button><button class="btn" id="editBtn" type="button" aria-pressed="false">Touch up</button><button class="btn" id="undoBtn" type="button">Undo</button></div>
-      <div class="row hide" id="brushRow"><span class="lbl">Brush: paint on the preview</span><button class="chip" data-brush="erase" aria-pressed="true">Erase</button><button class="chip" data-brush="restore" aria-pressed="false">Restore</button><input type="range" id="bsize" min="6" max="80" value="28" aria-label="Brush size"></div>
+      <div class="row hide" id="brushRow"><span class="lbl">Brush: paint on the sticker</span><button class="chip" data-brush="erase" aria-pressed="true">Erase</button><button class="chip" data-brush="restore" aria-pressed="false">Restore</button><input type="range" id="bsize" min="6" max="80" value="28" aria-label="Brush size"></div>
       <div class="row"><span class="lbl">Simple cut-out tolerance</span><input type="range" id="tol" min="6" max="120" value="38" aria-label="Cut-out tolerance"></div>
       </div></details>
   </div>
@@ -196,36 +187,30 @@ ol.guide b{color:var(--aq)}
   <h2 id="h2s"><b>2</b>Add a sound</h2>
   <div class="choice">
     <button type="button" id="chRec" aria-pressed="false">Record my voice<small>5 seconds, then change it</small></button>
-    <button type="button" id="chSnd" aria-pressed="false">Pick a sound<small>from the soundboard</small></button>
+    <button type="button" id="chSnd" aria-pressed="false">Pick a sound<small>ready-made sounds</small></button>
   </div>
   <div class="sub hide" id="recPanel">
-    <h3>Record your voice</h3>
     <button class="btn rec big" id="recBtn" type="button">● Record (5 s)</button>
     <p class="note hide" id="micNote">The microphone is blocked. On iPhone: Settings → Safari → Microphone → Allow, then reload. Or upload a voice memo.</p>
     <div class="row"><label class="btn file">Or upload a voice memo<input type="file" id="audIn" accept="audio/*,video/*"></label></div>
-    <div class="sub hide" id="fxWrap"><h3>Change your voice</h3><div class="row"><span id="fxChips" class="row"></span></div></div>
+    <div class="sub hide" id="fxWrap"><h3>Change your voice</h3><p class="note" style="margin:0">Tap one, then tap ▶ on the sticker to hear it.</p><div class="row"><span id="fxChips" class="row"></span></div></div>
   </div>
   <div class="sub hide" id="sndPanel">
-    <h3>Pick a sound</h3>
-    <div class="row"><span class="lbl">Quick sounds</span><span id="sndChips" class="row"></span></div>
-    <div class="row"><span class="lbl">Search free sounds</span>
+    <p class="note" style="margin:0">Tap one, then tap ▶ on the sticker to hear it.</p>
+    <div class="row"><span id="sndChips" class="row"></span></div>
+    <div class="row"><span class="lbl">Search more sounds</span>
       <form id="fsForm" class="row" style="width:100%"><input type="text" id="fsQ" placeholder="laugh, wow, bruh, cat…" aria-label="Search sounds"><button class="btn" type="submit">Search</button></form></div>
     <div id="fsRes" class="fsres"></div>
     <p class="note" id="fsNote">Free sounds from Freesound.org (CC0 licence).</p>
   </div>
-  <div class="nav"><button class="btn" type="button" data-go="1">← Back</button><button class="btn pri next" id="next2" type="button" disabled>Next: create the sticker →</button></div>
+  <div class="nav"><button class="btn" type="button" data-go="1">← Back</button><button class="btn pri next" id="next2" type="button" disabled>Next: send it →</button></div>
 </section>
 
 <section class="step hide" id="s3" data-step="3" aria-labelledby="h3s">
-  <h2 id="h3s"><b>3</b>Create your sticker</h2>
-  <p class="note">Check the preview and tap play. Happy with it?</p>
+  <h2 id="h3s"><b>3</b>Send it on WhatsApp</h2>
   <button class="btn pri big" id="mkBtn" type="button">Create my sticker</button>
-  <div class="nav"><button class="btn" type="button" data-go="2">← Back</button></div>
-</section>
-
-<section class="step hide" id="s4" data-step="4" aria-labelledby="h4s">
-  <h2 id="h4s"><b>4</b>Send it on WhatsApp</h2>
-  <div class="ready hide" id="done">✓ Your sticker is ready.</div>
+  <div class="hide" id="sendGuide" style="display:grid;gap:12px">
+  <div class="ready" id="done">✓ Your sticker is ready. Now:</div>
   <div class="tabs" role="tablist" aria-label="Your phone"><button role="tab" data-pl="ios">iPhone</button><button role="tab" data-pl="android">Android</button><button role="tab" data-pl="desktop">Computer</button></div>
   <ol class="guide" data-g="ios">
     <li><div><b>Save it to Photos.</b><br><button class="btn pri big saveBtn" type="button" style="margin-top:8px">Save to Photos</button><br><span class="note">In the menu that opens, tap <b>Save Video</b>.</span></div></li>
@@ -251,7 +236,9 @@ ol.guide b{color:var(--aq)}
   <button class="btn big hide" id="shareBtn" type="button">Or send it straight to a chat</button>
   <p class="note">Sound stickers are rolling out in WhatsApp; button names can vary slightly between versions.</p>
 
-  <div class="nav"><button class="btn" type="button" data-go="1">← Edit</button><button class="btn next" id="againBtn" type="button">Make another one</button></div>
+    <div class="nav"><button class="btn next" id="againBtn" type="button">Make another one</button></div>
+  </div>
+  <div class="nav"><button class="btn" type="button" data-go="2">← Back</button></div>
 </section>
 
 <details class="more"><summary>Extra options</summary>
@@ -271,7 +258,6 @@ ol.guide b{color:var(--aq)}
   </section>
 </details>
 </div>
-
 </main>
 
 <script>
@@ -447,8 +433,8 @@ function paint(p){
 }
 let drag=null,dragRAF=0;
 const pvPt=e=>{const r=pv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*S,y:(e.clientY-r.top)/r.height*S}};
-pv.addEventListener('pointerdown',e=>{if(st.edit||!HEADPROPS.includes(st.prop))return;pv.setPointerCapture(e.pointerId);const q=pvPt(e);drag={x:q.x,y:q.y,dx:st.propDX,dy:st.propDY}});
-pv.addEventListener('pointermove',e=>{if(!drag)return;const q=pvPt(e);st.propDX=drag.dx+q.x-drag.x;st.propDY=drag.dy+q.y-drag.y;if(!dragRAF)dragRAF=requestAnimationFrame(()=>{dragRAF=0;compose()})});
+pv.addEventListener('pointerdown',e=>{if(st.edit||!HEADPROPS.includes(st.prop))return;pv.setPointerCapture(e.pointerId);dragMoved=false;const q=pvPt(e);drag={x:q.x,y:q.y,dx:st.propDX,dy:st.propDY}});
+pv.addEventListener('pointermove',e=>{if(!drag)return;dragMoved=true;const q=pvPt(e);st.propDX=drag.dx+q.x-drag.x;st.propDY=drag.dy+q.y-drag.y;if(!dragRAF)dragRAF=requestAnimationFrame(()=>{dragRAF=0;compose()})});
 const endDrag=()=>{drag=null};pv.addEventListener('pointerup',endDrag);pv.addEventListener('pointercancel',endDrag);
 pv.addEventListener('pointerdown',e=>{if(!st.edit)return;pv.setPointerCapture(e.pointerId);pushUndo();painting=true;last=null;const p=toImg(e);paint(p);cursor=p;render()});
 pv.addEventListener('pointermove',e=>{if(!st.edit)return;const p=toImg(e);cursor=p;if(painting)paint(p);render()});
@@ -645,15 +631,37 @@ $('exSticker').onclick=()=>guard('Building sticker…',async()=>{const{blob,ext}
 $('exAudio').onclick=()=>guard('Recording clip…',async()=>{if(!finalBuf){status('Record a voice or pick a sound first.');return}const{blob,ext}=await audioBlob();await save('voicemod-voice.'+ext,blob)});
 $('exSound').onclick=()=>guard('Recording sound sticker, keep this tab open…',async()=>{if(!finalBuf){status('Add a voice or a sound first.');return}const{blob,ext}=await videoBlob(false);if(ext==='webm')status('This browser cannot make H.264 MP4, so it made a WebM that WhatsApp may reject. Use Chrome or Safari.');await save('voicemod-sound-sticker.'+ext,blob)});
 $('exVideo').onclick=()=>guard('Recording video, keep this tab open…',async()=>{const{blob,ext}=await videoBlob(true);await save('voicemod-promo-clip.'+ext,blob)});
+/* ---------- preview playback (media element: works with the iPhone silent switch) ---------- */
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(_){}
+function wavBlob(buf){const d=buf.getChannelData(0),sr=buf.sampleRate,n=d.length,ab=new ArrayBuffer(44+n*2),v=new DataView(ab);const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}return new Blob([ab],{type:'audio/wav'})}
+function envOf(buf){const d=buf.getChannelData(0),step=Math.max(1,Math.floor(buf.sampleRate/60)),e=new Float32Array(Math.ceil(d.length/step));for(let k=0;k<e.length;k++){let s=0,c=0;for(let i=k*step;i<Math.min(d.length,(k+1)*step);i+=4){s+=d[i]*d[i];c++}e[k]=Math.min(1,Math.sqrt(s/Math.max(1,c))*4)}return e}
+function playMedia(buf,onFrame,times=1){
+  const url=URL.createObjectURL(wavBlob(buf)),a=new Audio(url);a.setAttribute('playsinline','');const env=envOf(buf);let n=0,live=true;
+  return new Promise(res=>{
+    const fin=()=>{live=false;URL.revokeObjectURL(url);onFrame(0,0);res()};
+    a.onended=()=>{n++;if(n<times){a.currentTime=0;a.play().catch(fin)}else fin()};
+    const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{status('Could not play the sound. Tap ▶ again.');fin()});
+    const loop=()=>{if(!live)return;const t=a.currentTime;onFrame(env[Math.floor(t*60)]||0,t);requestAnimationFrame(loop)};loop();
+  });
+}
+let pPlaying=false,dragMoved=false;
+function playPreview(){
+  if(pPlaying)return;
+  if(!finalBuf){if(example&&!st.mode){initExample().then(()=>{if(finalBuf)status('Tap ▶ to hear it.')})}else status('Add a sound first (step 2).');return}
+  pPlaying=true;$('play').classList.add('on');
+  playMedia(finalBuf,(l,t)=>render(l,t)).then(()=>{pPlaying=false;$('play').classList.remove('on');render()});
+}
 /* ---------- wizard ---------- */
 let stepN=1,example=true;
 st.mode='';
 function go(n){stepN=n;
   for(const sec of document.querySelectorAll('[data-step]'))sec.classList.toggle('hide',+sec.dataset.step!==n);
   for(const b of document.querySelectorAll('.stepper button')){const k=+b.dataset.go;if(k===n)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');b.classList.toggle('ok',k<n)}
-  try{$('s'+n).scrollIntoView({behavior:'smooth',block:'nearest'})}catch(_){}}
+  try{document.querySelector('.stepper').scrollIntoView({behavior:'smooth',block:'nearest'})}catch(_){}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();go(+b.dataset.go)}});
-function leaveExample(){if(!example)return;example=false;$('exBanner').classList.add('hide')}
+function leaveExample(){if(!example)return;example=false;$('exTag').classList.add('hide')}
 $('imgIn').addEventListener('change',()=>{
   const ex=example;leaveExample();
   if(ex){st.caption='';$('caption').value='';st.prop='none';st.look='none';st.propDX=st.propDY=0;$('propRow').classList.add('hide');syncChips()}
@@ -665,15 +673,15 @@ function setMode(m){
   $('chRec').setAttribute('aria-pressed',m==='rec');$('chSnd').setAttribute('aria-pressed',m==='snd');
   $('recPanel').classList.toggle('hide',m!=='rec');$('sndPanel').classList.toggle('hide',m!=='snd');
   rawX=null;st.snd='none';st.fx=m==='rec'?'robot':'original';$('fxWrap').classList.add('hide');syncChips();rebuild();
-  status(m==='rec'?'Tap Record and talk for up to 5 seconds.':'Tap a quick sound, or search for one.');
+  status(m==='rec'?'Tap Record and talk for up to 5 seconds.':'Tap a sound, then ▶ on the sticker.');
 }
 $('chRec').onclick=()=>setMode('rec');$('chSnd').onclick=()=>setMode('snd');
-$('exPlay').onclick=()=>$('play').click();
 $('next2').onclick=()=>go(3);
-$('againBtn').onclick=()=>go(1);
+$('againBtn').onclick=()=>{$('sendGuide').classList.add('hide');$('mkBtn').classList.remove('hide');go(1)};
+function showSend(){$('mkBtn').classList.add('hide');$('sendGuide').classList.remove('hide');try{$('sendGuide').scrollIntoView({behavior:'smooth',block:'start'})}catch(_){}}
 async function initExample(){
-  try{rawSR=48000;rawX=await synthHello(48000);st.fx='robot';syncChips();await rebuild();if(!finalBuf)throw new Error('no audio');status('Example ready. Tap play to hear it, then upload your photo.')}
-  catch(e){status('Tap play to hear the example.')}
+  try{rawSR=48000;rawX=await synthHello(48000);st.fx='robot';syncChips();await rebuild();if(!finalBuf)throw new Error('no audio');status('Example: tap ▶ on the sticker to hear it. Then make yours.')}
+  catch(e){status('Tap ▶ to hear the example.')}
 }
 async function synthHello(sr){
   const dur=1.25,oc=new OfflineAudioContext(1,Math.ceil(sr*dur),sr);
@@ -699,7 +707,7 @@ $('mkBtn').onclick=()=>guard('Creating your sticker…',async()=>{
   const v=await videoBlob(false),ts=new Date(),p2=x=>String(x).padStart(2,'0'),stamp=`${ts.getFullYear()}${p2(ts.getMonth()+1)}${p2(ts.getDate())}-${p2(ts.getHours())}${p2(ts.getMinutes())}${p2(ts.getSeconds())}`;
   made=new File([v.blob],`voicemod-sticker-${stamp}.${v.ext}`,{type:v.ext==='mp4'?'video/mp4':'video/webm'});
   $('done').classList.remove('hide');$('shareBtn').classList.toggle('hide',!canShareFile(made));
-  status('Sticker ready. Follow the steps to send it.');go(4);
+  status('Sticker ready. Follow the steps below.');showSend();
 });
 async function saveMade(pl){
   if(!made){status('Create the sticker first (step 3).');go(3);return}
@@ -764,7 +772,8 @@ function syncChips(){for(const[el,key]of[['fxChips','fx'],['sndChips','snd'],['p
 function applyIdea(i,rb=true){const v=IDEAS[i];Object.assign(st,{caption:v.cap,fx:v.fx,snd:v.snd,pos:v.pos});$('caption').value=v.cap;
   for(const b of $('ideas').children)b.setAttribute('aria-pressed',b.dataset.i==i);syncChips();document.fonts.load('40px Anton').finally(compose);if(rb)rebuild()}
 $('ideas').onclick=e=>{const b=e.target.closest('.idea');if(b){applyIdea(+b.dataset.i);status(IDEAS[b.dataset.i].t+' set. Add your photo and voice.')}};
-$('play').onclick=async()=>{if(busy)return;busy=true;await AC().resume();if(!finalBuf&&example&&!st.mode){await initExample()}const f=(l,t)=>render(l,t);if(finalBuf)await play(finalBuf,{onFrame:f});else await idle(1.5,f);render();busy=false};
+$('play').onclick=e=>{e.stopPropagation();playPreview()};
+pv.addEventListener('click',()=>{if(!st.edit&&!dragMoved)playPreview()});
 let tolT;$('tol').oninput=e=>{st.tol=+e.target.value;st.cut='simple';syncChips();clearTimeout(tolT);tolT=setTimeout(()=>{if(W){pushUndo();autoCut()}},120)};
 $('border').oninput=e=>{st.border=+e.target.value;compose()};
 $('bcolor').oninput=e=>{st.bcolor=e.target.value;compose()};
