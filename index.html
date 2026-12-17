@@ -80,7 +80,7 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:24px
   <div class="cv"><canvas id="pv" width="512" height="512" aria-label="Sticker preview. Tap to hear it."></canvas><span class="exTag" id="exTag">EXAMPLE</span><button class="play" id="play" type="button" aria-label="Play the sticker sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
   <div class="bar"><canvas id="wave" width="600" height="112" aria-hidden="true"></canvas><span>Tap ▶ to hear the sticker ·</span><span id="dur">0.0 / 5 s</span></div>
   <div class="tools"><button class="btn" id="gUndo" type="button" disabled>↶ Undo</button><button class="btn" id="gReset" type="button">⟲ Start over</button></div>
-  <div class="sample" style="display:block;text-align:center;opacity:.6">Version 11</div>
+  <div class="sample" style="display:block;text-align:center;opacity:.6">Version 12</div>
   <div id="status" role="status" aria-live="polite"></div>
   <div class="sample hide" id="sampleNote"></div>
 </section>
@@ -300,7 +300,8 @@ const status=t=>{$('status').textContent=t};
 
 /* ---------- image ---------- */
 function setImage(img,w,h){
-  const k=Math.min(1,900/Math.max(w,h));W=Math.round(w*k);H=Math.round(h*k);
+  const k=Math.min(1,720/Math.max(w,h));W=Math.round(w*k);H=Math.round(h*k);
+  for(const c of [mask,cut])if(c){c.width=c.height=0}
   src=mk(W,H);src.getContext('2d').drawImage(img,0,0,W,H);
   mask=mk(W,H);cut=mk(W,H);hist=[];autoCut();if(st.cut!=='simple')applyCut(false);
 }
@@ -393,12 +394,13 @@ function drawOverlay(c,kind){
     else{c.beginPath();for(let a=0;a<8;a++){const rr=a%2?r*.35:r,ang=a*Math.PI/4;c.lineTo(x+Math.cos(ang)*rr,y+Math.sin(ang)*rr)}c.closePath();c.fillStyle=k%2?'#eafe04':'#00fff6';c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke()}}
   c.restore();
 }
+function crumb(x){try{sessionStorage.setItem('vm_crumb',x)}catch(_){}}
 window.addEventListener('error',e=>{try{status('Error: '+(e.message||'unknown'))}catch(_){}});window.addEventListener('unhandledrejection',e=>{try{status('Error: '+((e.reason&&e.reason.message)||e.reason||'unknown'))}catch(_){}});
 /* ---------- talking mouth (MediaPipe face landmarks) ---------- */
 let face=null,faceBusy=false,fl=null;
 const UPPER=[78,191,80,81,82,13,312,311,310,415,308],LOWER=[78,95,88,178,87,14,317,402,318,324,308],JAW=[288,397,365,379,378,400,377,152,148,176,149,150,136,172,58];
 async function detectFace(){
-  if(!W||faceBusy)return;faceBusy=true;status('Finding the face… (first time downloads a small model)');
+  if(!W||faceBusy)return;faceBusy=true;crumb('finding the face (talking mouth)');status('Finding the face… (first time downloads a small model)');
   try{
     if(!fl){const v=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs');
       const fs=await v.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm');
@@ -408,7 +410,7 @@ async function detectFace(){
     if(!lm){face=null;st.talk='off';syncChips();status('No face found in this photo, so the mouth can’t talk. Try a photo of a face, from the front.')}
     else{face={src,pts:lm.map(p=>({x:p.x*W,y:p.y*H}))};status('Face found. Tap ▶ to see it talk.');render()}
   }catch(e){face=null;st.talk='off';syncChips();status('Talking mouth is not available here ('+(e&&e.message||e)+').')}
-  faceBusy=false;
+  faceBusy=false;crumb('idle');
 }
 const talkC=mk(S,S),talkX=talkC.getContext('2d'),stickerBase=mk(S,S);
 function stickerFrame(l){
@@ -429,16 +431,17 @@ function stickerFrame(l){
   if(st.caption)drawCaption(g);if(st.badge!=='off')drawBadge(g);
   return talkC;
 }
+const RT=mk(S,S),RTx=RT.getContext('2d',{willReadFrequently:true}),RO=mk(S,S),ROx=RO.getContext('2d');
 function compose(){
   const c=sticker.getContext('2d');c.clearRect(0,0,S,S);
   if(bbox){
     const m=16,b=st.border,bs=st.badge==='off'?0:44,hr=HEADPROPS.includes(st.prop)?Math.round(({santa:112,party:118,antlers:120,crown:70,halo:56}[st.prop])*st.propS):0,av=S-2*m-2*b,ah=av-bs-hr,sc=Math.min(av/bbox.w,ah/bbox.h);
     const tw=Math.round(bbox.w*sc),th=Math.round(bbox.h*sc),ox=Math.round((S-tw)/2),oy=hr+Math.round((S-bs-hr-th)/2);
-    const T=mk(S,S),t=T.getContext('2d',{willReadFrequently:true});t.imageSmoothingQuality='high';t.drawImage(cut,bbox.x,bbox.y,bbox.w,bbox.h,ox,oy,tw,th);
+    const T=RT,t=RTx;t.setTransform(1,0,0,1,0,0);t.globalCompositeOperation='source-over';t.clearRect(0,0,S,S);t.imageSmoothingQuality='high';t.drawImage(cut,bbox.x,bbox.y,bbox.w,bbox.h,ox,oy,tw,th);
     applyLook(T,t);
     st._box={ox,oy,tw,th};st._map={ox,oy,sc,bx:bbox.x,by:bbox.y,b};if(HEADPROPS.includes(st.prop))drawHeadProp(t,st.prop,ox+tw/2+st.propDX,oy+st.propDY,Math.min(210,Math.max(90,tw*.5))*st.propS);
     if(b>0){
-      const O=mk(S,S),o=O.getContext('2d');
+      const O=RO,o=ROx;o.setTransform(1,0,0,1,0,0);o.globalCompositeOperation='source-over';o.clearRect(0,0,S,S);
       for(const r of [b,b*.5])for(let i=0;i<32;i++){const a=i/32*Math.PI*2;o.drawImage(T,Math.cos(a)*r,Math.sin(a)*r)}
       o.globalCompositeOperation='source-in';o.fillStyle=st.bcolor;o.fillRect(0,0,S,S);
       c.save();c.shadowColor='rgba(0,0,0,.25)';c.shadowBlur=8;c.shadowOffsetY=3;c.drawImage(O,0,0);c.restore();
@@ -750,15 +753,16 @@ $('chRec').onclick=()=>setMode('rec');$('chSnd').onclick=()=>setMode('snd');
 /* ---------- undo / start over ---------- */
 const HKEYS=['talk','look','prop','propS','propDX','propDY','caption','border','bcolor','badge','cut','tol','fx','snd','pos','mode','vbg'];
 const HIST=[];let restoring=false;
-function snapshot(){const m=mk(W||1,H||1);if(W)m.getContext('2d').drawImage(mask,0,0);const o={};for(const k of HKEYS)o[k]=st[k];return{o,src,W,h:H,mask:m,rawX,rawSR}}
-function pushHist(){if(restoring)return;HIST.push(snapshot());if(HIST.length>40)HIST.shift();$('gUndo').disabled=false;$('mUndo').disabled=false}
+let lastMaskData=null,lastMaskSig='';
+function snapshot(){let md=null;if(W){const d=mask.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H);let sig=W+'x'+H+':';for(let i=3;i<d.data.length;i+=4099)sig+=d.data[i]&15;if(sig===lastMaskSig&&lastMaskData)md=lastMaskData;else{md=d;lastMaskData=d;lastMaskSig=sig}}const o={};for(const k of HKEYS)o[k]=st[k];return{o,src,W,h:H,mask:md,rawX,rawSR}}
+function pushHist(){if(restoring)return;HIST.push(snapshot());if(HIST.length>20)HIST.shift();$('gUndo').disabled=false;$('mUndo').disabled=false}
 function applyModeUI(){const m=st.mode;$('chRec').setAttribute('aria-pressed',m==='rec');$('chSnd').setAttribute('aria-pressed',m==='snd');$('recPanel').classList.toggle('hide',m!=='rec');$('sndPanel').classList.toggle('hide',m!=='snd');$('fxWrap').classList.toggle('hide',!(m==='rec'&&rawX))}
 async function undo(){
   const sn=HIST.pop();if(!sn){status('Nothing to undo.');return}
   restoring=true;
   Object.assign(st,sn.o);
   if(sn.src!==src){src=sn.src;W=sn.W;H=sn.h;mask=mk(W,H);cut=mk(W,H)}
-  if(W){const m=mask.getContext('2d');m.clearRect(0,0,W,H);m.drawImage(sn.mask,0,0)}
+  if(W&&sn.mask){const m=mask.getContext('2d');m.clearRect(0,0,W,H);m.putImageData(sn.mask,0,0)}
   rawX=sn.rawX;rawSR=sn.rawSR;
   $('caption').value=st.caption||'';$('border').value=st.border;$('bcolor').value=st.bcolor;$('propS').value=Math.round(st.propS*100);$('tol').value=st.tol;
   $('propRow').classList.toggle('hide',!HEADPROPS.includes(st.prop));
@@ -810,12 +814,12 @@ const canShareFile=f=>!!(navigator.canShare&&navigator.canShare({files:[f]}));
 function showPl(pl){for(const b of document.querySelectorAll('[data-pl]'))b.setAttribute('aria-selected',b.dataset.pl===pl);for(const o of document.querySelectorAll('[data-g]'))o.classList.toggle('hide',o.dataset.g!==pl)}
 for(const b of document.querySelectorAll('[data-pl]'))b.onclick=()=>showPl(b.dataset.pl);
 showPl(isIOS?'ios':isAndroid?'android':'desktop');
-$('mkBtn').onclick=()=>guard('Creating your sticker…',async()=>{
+$('mkBtn').onclick=()=>guard('Creating your sticker…',async()=>{crumb('creating the sticker video');
   if(!finalBuf){status('Add a sound first (step 3).');go(3);return}
   const v=await videoBlob(false),ts=new Date(),p2=x=>String(x).padStart(2,'0'),stamp=`${ts.getFullYear()}${p2(ts.getMonth()+1)}${p2(ts.getDate())}-${p2(ts.getHours())}${p2(ts.getMinutes())}${p2(ts.getSeconds())}`;
   made=new File([v.blob],`voicemod-sticker-${stamp}.${v.ext}`,{type:v.ext==='mp4'?'video/mp4':'video/webm'});
   $('done').classList.remove('hide');$('shareBtn').classList.toggle('hide',!canShareFile(made));
-  status('Sticker ready. Follow the steps below.');showSend();
+  crumb('idle');status('Sticker ready. Follow the steps below.');showSend();
 });
 async function saveMade(pl){
   if(!made){status('Create the sticker first (step 3).');go(3);return}
@@ -897,14 +901,14 @@ $('undoBtn').onclick=()=>undo();
 $('imgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f);setImage(b,b.width,b.height);$('sampleNote').classList.add('hide');status('Photo ready.')}catch(_){status('Could not open that image.')}};
 let aiBusy=false;
 async function aiCut(){
-  if(aiBusy||!W)return;aiBusy=true;const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
+  if(aiBusy||!W)return;aiBusy=true;crumb('removing the background (AI)');const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
   status('AI cut-out: loading the model (first time only)…');
   try{
     const mod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
     const out=await mod.removeBackground(await toBlob(src,'image/png'),{model:mob?'isnet_quint8':'isnet_fp16',progress:(k,c,t)=>{if(t)status('AI cut-out: '+Math.round(c/t*100)+'%')}});
     const bm=await createImageBitmap(out);const m=mask.getContext('2d');m.globalCompositeOperation='copy';m.drawImage(bm,0,0,W,H);m.globalCompositeOperation='source-over';refreshCut();status('AI cut-out done.');
   }catch(e){autoCut();status('AI cut-out is not available here, so the simple cut-out was used.')}
-  aiBusy=false;
+  aiBusy=false;crumb('idle');
 }
 $('aiBtn').onclick=()=>{st.cut='ai';syncChips();pushUndo();aiCut()};
 let rec=null,recT;
@@ -912,7 +916,7 @@ let rec=null,recT;
 $('recBtn').onclick=async()=>{
   if(rec){rec.stop();return}
   const a=AC();try{a.resume()}catch(_){}
-  setSession('play-and-record');
+  setSession('play-and-record');crumb('starting the microphone');
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){$('micNote').classList.remove('hide');status('Microphone not available here.');return}
   try{await a.resume()}catch(_){}
   const sr=a.sampleRate,chunks=[];let total=0,done=false;
@@ -931,8 +935,8 @@ $('recBtn').onclick=async()=>{
     let pk=0;for(let k=0;k<x.length;k+=8)pk=Math.max(pk,Math.abs(x[k]));
     if(total<sr*.2||pk<.003){status('Nothing was heard. Check the microphone permission and try again.');return}
     pushHist();rawSR=sr;rawX=trim(x,sr);
-    status('Processing your voice…');
-    setTimeout(async()=>{await rebuild();if(st.mode==='rec'){$('fxWrap').classList.remove('hide');status('Voice ready. Try the voices below, then Next.')}},30);
+    status('Processing your voice…');crumb('processing the recorded voice');
+    setTimeout(async()=>{await rebuild();crumb('idle');if(st.mode==='rec'){$('fxWrap').classList.remove('hide');status('Voice ready. Try the voices below, then Next.')}},30);
   };
   rec={stop:finish};
   $('recBtn').classList.add('on');let left=MAX;$('recBtn').textContent='■ Recording… '+MAX+' (tap to stop)';
@@ -954,6 +958,7 @@ $('clrVoice').onclick=()=>{rawX=null;rebuild();status('Voice cleared.')};
 }
 Promise.all([document.fonts.load('900 16px Unbounded'),document.fonts.load('800 9px Inter'),document.fonts.load('40px Anton')]).finally(compose);
 initExample();
+try{const c=sessionStorage.getItem('vm_crumb');if(c&&c!=='idle'){setTimeout(()=>status('The page restarted while '+c+'. Your phone may have run out of memory; please try again or tell us.'),900)}sessionStorage.setItem('vm_crumb','idle')}catch(_){}
 }
 </script>
 </body>
