@@ -106,13 +106,20 @@ details.more{background:var(--s1);border:1px solid var(--s2);border-radius:16px;
 details.more summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:28px}
 details.more[open] summary{margin-bottom:14px}
 details.more .step{background:none;border:0;padding:0;margin-bottom:18px}
+.fsres{display:grid;gap:6px}
+.fsr{display:flex;align-items:center;gap:8px;background:var(--s2);border-radius:8px;padding:6px 6px 6px 12px}
+.fsr span{flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsr small{color:var(--mut);font-size:13px}
+.fsr .btn{min-height:40px;padding:0 12px}
+#fxChips{max-height:none}
 </style>
 <div class="steps">
 
 <section class="step" id="s1" aria-labelledby="h1s">
   <h2 id="h1s"><b>1</b>Photo</h2>
   <label class="btn pri file big">Choose or take a photo<input type="file" id="imgIn" accept="image/*"></label>
-  <p class="note">The background is removed and a sticker border is added automatically.</p>
+  <div class="row"><span class="lbl">Cut-out</span><span id="cutChips" class="row"></span></div>
+  <div class="row"><span class="lbl">Voicemod badge</span><span id="badgeChips" class="row"></span></div>
 </section>
 
 <section class="step" id="s2" aria-labelledby="h2s">
@@ -121,6 +128,10 @@ details.more .step{background:none;border:0;padding:0;margin-bottom:18px}
   <p class="note hide" id="micNote">The microphone is blocked. On iPhone: Settings → Safari → Microphone → Allow, then reload. Or upload a voice memo.</p>
   <div class="row"><span class="lbl">Voice changer</span><span id="fxChips" class="row"></span></div>
   <div class="row"><label class="btn file">Upload a voice memo instead<input type="file" id="audIn" accept="audio/*,video/*"></label></div>
+  <div class="row"><span class="lbl">Or pick a free sound</span>
+    <form id="fsForm" class="row" style="width:100%"><input type="text" id="fsQ" placeholder="Search: laugh, wow, bruh, cat…" aria-label="Search sounds"><button class="btn" type="submit">Search</button></form></div>
+  <div id="fsRes" class="fsres"></div>
+  <p class="note" id="fsNote">Free sounds from Freesound.org (CC0 licence).</p>
 </section>
 
 <section class="step" id="s3" aria-labelledby="h3s">
@@ -145,7 +156,7 @@ details.more .step{background:none;border:0;padding:0;margin-bottom:18px}
     <div class="row hide" id="brushRow"><span class="lbl">Brush: paint on the preview</span><button class="chip" data-brush="erase" aria-pressed="true">Erase</button><button class="chip" data-brush="restore" aria-pressed="false">Restore</button><input type="range" id="bsize" min="6" max="80" value="28" aria-label="Brush size"></div>
     <div class="row"><span class="lbl">Border</span><input type="range" id="border" min="0" max="28" value="14" aria-label="Border width"><input type="color" id="bcolor" value="#ffffff" aria-label="Border colour"></div>
     <div class="row"><span class="lbl">Caption</span><input type="text" id="caption" maxlength="28" placeholder="e.g. NOPE" aria-label="Caption"></div>
-    <span id="badgeChips" class="hide"></span>
+    
   </section>
   <section class="step"><h2><b>+</b>Sound</h2>
     <div class="row"><button class="btn" id="clrVoice">Clear voice</button></div>
@@ -170,7 +181,7 @@ details.more .step{background:none;border:0;padding:0;margin-bottom:18px}
 const $=id=>document.getElementById(id);
 const S=512, pv=$('pv'), px=pv.getContext('2d');
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-const st={tol:38,border:14,bcolor:'#ffffff',caption:'',badge:'br',edit:false,brush:'erase',bsize:28,fx:'robot',snd:'none',pos:'end',vbg:'#ffffff'};
+const st={cut:'ai',tol:38,border:14,bcolor:'#ffffff',caption:'',badge:'on',edit:false,brush:'erase',bsize:28,fx:'robot',snd:'none',pos:'end',vbg:'#ffffff'};
 let W=0,H=0,src=mk(1,1),mask=mk(1,1),cut=mk(1,1),bbox=null,logo=null,hist=[];
 const sticker=mk(S,S);
 let rawX=null,rawSR=48000,finalBuf=null,actx=null,busy=false;
@@ -181,8 +192,10 @@ const status=t=>{$('status').textContent=t};
 function setImage(img,w,h){
   const k=Math.min(1,900/Math.max(w,h));W=Math.round(w*k);H=Math.round(h*k);
   src=mk(W,H);src.getContext('2d').drawImage(img,0,0,W,H);
-  mask=mk(W,H);cut=mk(W,H);hist=[];autoCut();
+  mask=mk(W,H);cut=mk(W,H);hist=[];autoCut();if(st.cut!=='simple')applyCut(false);
 }
+function shapeMask(shape){const m=mask.getContext('2d');m.clearRect(0,0,W,H);const sd=Math.min(W,H),x=(W-sd)/2,y=(H-sd)/2;m.fillStyle='#fff';m.beginPath();if(shape==='circle')m.arc(W/2,H/2,sd/2,0,7);else m.roundRect(x,y,sd,sd,sd*.08);m.fill();refreshCut()}
+function applyCut(undo=true){if(!W)return;if(undo)pushUndo();if(st.cut==='simple')autoCut();else if(st.cut==='ai')aiCut();else shapeMask(st.cut)}
 function autoCut(){
   const d=src.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
   const n=W*H,bg=new Uint8Array(n),sr=new Uint8Array(n),sg=new Uint8Array(n),sb=new Uint8Array(n),q=new Int32Array(n);
@@ -219,8 +232,8 @@ function refreshCut(){
 function compose(){
   const c=sticker.getContext('2d');c.clearRect(0,0,S,S);
   if(bbox){
-    const m=16,b=st.border,av=S-2*m-2*b,ah=av-44,sc=Math.min(av/bbox.w,ah/bbox.h);
-    const tw=Math.round(bbox.w*sc),th=Math.round(bbox.h*sc),ox=Math.round((S-tw)/2),oy=Math.round((S-44-th)/2);
+    const m=16,b=st.border,av=S-2*m-2*b,ah=av-(st.badge==='off'?0:44),sc=Math.min(av/bbox.w,ah/bbox.h);
+    const tw=Math.round(bbox.w*sc),th=Math.round(bbox.h*sc),ox=Math.round((S-tw)/2),oy=Math.round((S-(st.badge==='off'?0:44)-th)/2);
     const T=mk(S,S),t=T.getContext('2d');t.imageSmoothingQuality='high';t.drawImage(cut,bbox.x,bbox.y,bbox.w,bbox.h,ox,oy,tw,th);
     if(b>0){
       const O=mk(S,S),o=O.getContext('2d');
@@ -231,14 +244,14 @@ function compose(){
     c.drawImage(T,0,0);
   }
   if(st.caption)drawCaption(c);
-  drawBadge(c);
+  if(st.badge!=='off')drawBadge(c);
   render();
 }
 function drawCaption(c){
   const txt=st.caption.toUpperCase();let fs=70;
   do{c.font=fs+'px Anton, Impact, sans-serif';fs-=2}while(c.measureText(txt).width>S-56&&fs>18);
   c.textAlign='center';c.textBaseline='alphabetic';c.lineJoin='round';
-  const y=S-64;
+  const y=st.badge==='off'?S-28:S-64;
   c.lineWidth=fs*.2;c.strokeStyle='#000';c.strokeText(txt,S/2,y);c.fillStyle='#fff';c.fillText(txt,S/2,y);
 }
 const VMLOGO=new Image();VMLOGO.onload=()=>compose();VMLOGO.src=document.getElementById('vmlogo').src;
@@ -285,10 +298,11 @@ pv.addEventListener('pointerleave',()=>{cursor=null;if(st.edit)render()});
 
 /* ---------- audio ---------- */
 const MAX=5;
-const FX=[['original','Original'],['robot','Robot'],['chipmunk','Chipmunk'],['monster','Monster'],['alien','Alien'],['radio','Radio'],['cave','Cave echo']];
+const FX=[['original','Original'],['robot','Robot'],['chipmunk','Chipmunk'],['monster','Monster'],['alien','Alien'],['baby','Baby'],['giant','Giant'],['helium','Helium'],['deep','Deep'],['darklord','Dark lord'],['ghost','Ghost'],['choir','Choir'],['8bit','8-bit'],['radio','Radio'],['telephone','Telephone'],['megaphone','Megaphone'],['walkie','Walkie-talkie'],['underwater','Underwater'],['cave','Cave echo'],['stadium','Stadium'],['reverse','Reverse'],['fast','Fast'],['slowmo','Slow-mo']];
 const SND=[['none','None'],['airhorn','Air horn'],['rimshot','Ba dum tss'],['trombone','Sad trombone'],['boing','Boing'],['laser','Laser'],['applause','Applause']];
 const POS=[['start','Before voice'],['end','After voice'],['mix','Together']];
-const BADGE=[['br','Bottom right'],['bl','Bottom left'],['tr','Top right'],['off','Off']];
+const BADGE=[['on','On'],['off','Off']];
+const CUT=[['ai','AI (best)'],['simple','Simple'],['square','Keep photo: square'],['circle','Keep photo: circle']];
 function mono(buf){const n=buf.length,x=new Float32Array(n);for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/buf.numberOfChannels}return x}
 function trim(x,sr){let a=0,b=x.length-1;while(a<b&&Math.abs(x[a])<.02)a++;while(b>a&&Math.abs(x[b])<.02)b--;a=Math.max(0,a-sr*.05|0);b=Math.min(x.length,b+sr*.1|0);return x.slice(a,Math.min(b,a+sr*MAX))}
 function pitchShift(x,r){
@@ -299,26 +313,48 @@ function pitchShift(x,r){
 }
 function shaper(oc,k){const s=oc.createWaveShaper(),c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(k*x)/Math.tanh(k)}s.curve=c;return s}
 function noiseBuf(oc,dur){const b=oc.createBuffer(1,Math.ceil(dur*oc.sampleRate),oc.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+function resample(x,r){const n=Math.floor(x.length/r),y=new Float32Array(n);for(let k=0;k<n;k++){const p=k*r,j=Math.floor(p),f=p-j;y[k]=(x[j]||0)*(1-f)+(x[j+1]||0)*f}return y}
+function crush(x,sr){const y=new Float32Array(x.length),hold=Math.round(sr/5500),q=8;let v=0;for(let k=0;k<x.length;k++){if(k%hold===0)v=Math.round(x[k]*q)/q;y[k]=v}return y}
 async function renderFx(){
   if(!rawX)return null;
-  const sr=rawSR,fx=st.fx,ratio={chipmunk:1.6,monster:.62,alien:1.3}[fx]||1;
-  const x=ratio===1?rawX:pitchShift(rawX,ratio);
-  const tail=Math.ceil(sr*(fx==='cave'?1.6:.15));
+  const sr=rawSR,fx=st.fx;
+  const P={chipmunk:1.6,monster:.62,alien:1.3,baby:1.45,giant:.55,helium:1.9,deep:.78,darklord:.72,ghost:.9}[fx]||1;
+  let x=rawX;
+  if(fx==='reverse')x=rawX.slice().reverse();
+  else if(fx==='fast')x=resample(rawX,1.5);
+  else if(fx==='slowmo')x=resample(rawX,.7);
+  else if(fx==='8bit')x=crush(pitchShift(rawX,1.25),sr);
+  else if(fx==='choir'){const a=pitchShift(rawX,.75),b=pitchShift(rawX,1.26);x=new Float32Array(rawX.length);for(let k=0;k<x.length;k++)x[k]=rawX[k]*.6+a[k]*.45+b[k]*.4}
+  else if(P!==1)x=pitchShift(rawX,P);
+  const tailS={cave:1.6,stadium:2,ghost:1.6,giant:.8,darklord:.6}[fx]||.15,tail=Math.ceil(sr*tailS);
   const oc=new OfflineAudioContext(1,x.length+tail,sr);
   const b=oc.createBuffer(1,x.length,sr);b.copyToChannel(x,0);
   const s=oc.createBufferSource();s.buffer=b;let n=s;
   const chain=(...k)=>{for(const v of k){n.connect(v);n=v}};
-  if(fx==='monster'){const ls=oc.createBiquadFilter();ls.type='lowshelf';ls.frequency.value=250;ls.gain.value=7;chain(ls,shaper(oc,4))}
-  if(fx==='robot'){
-    const g=oc.createGain();g.gain.value=0;const o=oc.createOscillator();o.frequency.value=55;o.connect(g.gain);o.start();chain(g);
-    const dl=oc.createDelay(),fb=oc.createGain(),mix=oc.createGain();dl.delayTime.value=.011;fb.gain.value=.5;g.connect(dl);dl.connect(fb);fb.connect(dl);g.connect(mix);dl.connect(mix);n=mix;
+  const bq=(type,f,q,g)=>{const z=oc.createBiquadFilter();z.type=type;z.frequency.value=f;if(q!=null)z.Q.value=q;if(g!=null)z.gain.value=g;return z};
+  const echo=(t,fb,lp)=>{const dl=oc.createDelay(2),f=oc.createGain(),l=bq('lowpass',lp),mix=oc.createGain();dl.delayTime.value=t;f.gain.value=fb;n.connect(mix);n.connect(dl);dl.connect(l);l.connect(f);f.connect(dl);l.connect(mix);n=mix};
+  const ring=(hz,amt)=>{const g=oc.createGain();g.gain.value=0;const o=oc.createOscillator();o.frequency.value=hz;o.connect(g.gain);o.start();const dry=oc.createGain(),wet=oc.createGain(),mix=oc.createGain();dry.gain.value=1-amt;wet.gain.value=amt;n.connect(dry);n.connect(g);g.connect(wet);dry.connect(mix);wet.connect(mix);n=mix};
+  const vib=(hz,depth,base=.006)=>{const dl=oc.createDelay(),l=oc.createOscillator(),lg=oc.createGain();dl.delayTime.value=base;l.frequency.value=hz;lg.gain.value=depth;l.connect(lg);lg.connect(dl.delayTime);l.start();chain(dl)};
+  const noise=(lvl,hp)=>{const ns=oc.createBufferSource(),ng=oc.createGain();ns.buffer=noiseBuf(oc,(x.length+tail)/sr);ng.gain.value=lvl;if(hp){const h=bq('highpass',hp);ns.connect(h);h.connect(ng)}else ns.connect(ng);ng.connect(oc.destination);ns.start()};
+  switch(fx){
+    case 'monster':chain(bq('lowshelf',250,null,7),shaper(oc,4));break;
+    case 'robot':{ring(55,1);const dl=oc.createDelay(),fb=oc.createGain(),mix=oc.createGain();dl.delayTime.value=.011;fb.gain.value=.5;n.connect(dl);dl.connect(fb);fb.connect(dl);n.connect(mix);dl.connect(mix);n=mix;break}
+    case 'alien':vib(7,.003);break;
+    case 'baby':chain(bq('highpass',250));break;
+    case 'giant':chain(bq('lowshelf',200,null,6));echo(.09,.35,1800);break;
+    case 'deep':chain(bq('lowshelf',180,null,5));break;
+    case 'darklord':ring(30,.35);chain(bq('lowshelf',160,null,8),shaper(oc,2));echo(.06,.3,2500);break;
+    case 'ghost':{const g=oc.createGain(),l=oc.createOscillator(),lg=oc.createGain();g.gain.value=.7;l.frequency.value=5;lg.gain.value=.3;l.connect(lg);lg.connect(g.gain);l.start();chain(g);echo(.18,.6,2000);break}
+    case 'choir':echo(.05,.4,3000);break;
+    case '8bit':chain(bq('lowpass',4500));break;
+    case 'radio':chain(bq('highpass',450),bq('lowpass',3000),shaper(oc,8));noise(.025);break;
+    case 'telephone':chain(bq('highpass',300),bq('lowpass',3400),shaper(oc,2.5));break;
+    case 'megaphone':chain(bq('highpass',600),bq('lowpass',4000),bq('peaking',2000,1,8),shaper(oc,12));break;
+    case 'walkie':{chain(bq('highpass',500),bq('lowpass',2500),shaper(oc,20));noise(.04,1500);const o=oc.createOscillator(),g=oc.createGain(),t=x.length/sr;o.frequency.value=1400;g.gain.setValueAtTime(0,0);g.gain.setValueAtTime(.18,t);g.gain.setValueAtTime(0,t+.12);o.connect(g);g.connect(oc.destination);o.start();break}
+    case 'underwater':chain(bq('lowpass',600,4));vib(3,.004,.008);break;
+    case 'cave':echo(.23,.45,2200);break;
+    case 'stadium':echo(.12,.35,3000);echo(.29,.4,1800);break;
   }
-  if(fx==='alien'){const dl=oc.createDelay(),l=oc.createOscillator(),lg=oc.createGain();dl.delayTime.value=.006;l.frequency.value=7;lg.gain.value=.003;l.connect(lg);lg.connect(dl.delayTime);l.start();chain(dl)}
-  if(fx==='radio'){
-    const hp=oc.createBiquadFilter(),lp=oc.createBiquadFilter();hp.type='highpass';hp.frequency.value=450;lp.frequency.value=3000;chain(hp,lp,shaper(oc,8));
-    const ns=oc.createBufferSource(),ng=oc.createGain();ns.buffer=noiseBuf(oc,(x.length+tail)/sr);ng.gain.value=.025;ns.connect(ng);ng.connect(oc.destination);ns.start();
-  }
-  if(fx==='cave'){const dl=oc.createDelay(),fb=oc.createGain(),lp=oc.createBiquadFilter(),mix=oc.createGain();dl.delayTime.value=.23;fb.gain.value=.45;lp.frequency.value=2200;n.connect(mix);n.connect(dl);dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(mix);n=mix}
   n.connect(oc.destination);s.start();
   return (await oc.startRendering()).getChannelData(0);
 }
@@ -469,6 +505,33 @@ $('saveBtn').onclick=async()=>{
 };
 $('shareBtn').onclick=async()=>{if(!made)return;try{await navigator.share({files:[made]});status('Now in WhatsApp: Create → pick it → Original sound.')}catch(e){status('Share cancelled.')}};
 const markDirty=()=>{made=null;$('done').classList.add('hide')};
+/* ---------- free sounds (Freesound) ---------- */
+const FREESOUND_KEY='';
+let fsAudio=null;
+async function fsSearch(q){
+  const out=$('fsRes');out.textContent='';
+  if(!FREESOUND_KEY){$('fsNote').textContent='Sound search is almost ready: it needs a free Freesound API key.';return}
+  status('Searching sounds…');
+  try{
+    const ps=new URLSearchParams({query:q,filter:'license:"Creative Commons 0" duration:[0.3 TO 8]',fields:'id,name,duration,previews',page_size:'12',token:FREESOUND_KEY});
+    let r=await fetch('https://freesound.org/apiv2/search/?'+ps);if(!r.ok)r=await fetch('https://freesound.org/apiv2/search/text/?'+ps);
+    const j=await r.json(),res=j.results||[];
+    if(!res.length){status('No sounds found. Try another word.');return}
+    for(const it of res){
+      const row=document.createElement('div');row.className='fsr';
+      const nm=document.createElement('span');nm.textContent=it.name;const du=document.createElement('small');du.textContent=(+it.duration).toFixed(1)+' s';
+      const pl=document.createElement('button');pl.className='btn';pl.type='button';pl.textContent='Play';pl.setAttribute('aria-label','Play '+it.name);
+      const use=document.createElement('button');use.className='btn pri';use.type='button';use.textContent='Use';
+      const url=it.previews&&(it.previews['preview-hq-mp3']||it.previews['preview-lq-mp3']);
+      pl.onclick=()=>{try{fsAudio&&fsAudio.pause();fsAudio=new Audio(url);fsAudio.play()}catch(_){}};
+      use.onclick=async()=>{status('Loading sound…');try{const b=await (await fetch(url)).blob();st.fx='original';syncChips();await useAudio(b);status('Sound ready: '+it.name+'. Pick a voice effect if you like.')}catch(_){status('Could not load that sound here.')}};
+      row.append(nm,du,pl,use);out.appendChild(row);
+    }
+    status(res.length+' sounds found.');
+  }catch(e){status('Sound search is not available in this view.')}
+}
+$('fsForm').onsubmit=e=>{e.preventDefault();const q=$('fsQ').value.trim();if(q)fsSearch(q)};
+
 /* ---------- controls ---------- */
 function chips(el,list,key,cb){
   $(el).innerHTML=list.map(([v,t])=>`<button class="chip" data-v="${v}" aria-pressed="${st[key]===v}">${t}</button>`).join('');
@@ -478,6 +541,7 @@ chips('fxChips',FX,'fx',()=>rebuild());
 chips('sndChips',SND,'snd',()=>rebuild());
 chips('posChips',POS,'pos',()=>rebuild());
 chips('badgeChips',BADGE,'badge',compose);
+chips('cutChips',CUT,'cut',()=>applyCut());
 chips('vbgChips',[['#ffffff','White'],['#040606','Voicemod black'],['#00fff6','Aqua'],['#811aff','Violet']],'vbg',()=>{});
 const IDEAS=[
  {t:'Rage quit',d:'Monster voice + air horn',cap:'GG',fx:'monster',snd:'airhorn',pos:'end'},
@@ -487,12 +551,12 @@ const IDEAS=[
  {t:'Pew pew',d:'Alien voice + laser',cap:'PEW PEW',fx:'alien',snd:'laser',pos:'start'},
  {t:'Plot twist',d:'Cave echo + boing',cap:'WAIT WHAT',fx:'cave',snd:'boing',pos:'end'}];
 $('ideas').innerHTML=IDEAS.map((v,i)=>`<button class="idea" data-i="${i}" aria-pressed="false"><b>${v.t}</b><span>${v.d}</span></button>`).join('');
-function syncChips(){for(const[el,key]of[['fxChips','fx'],['sndChips','snd'],['posChips','pos'],['badgeChips','badge'],['vbgChips','vbg']])for(const c of $(el).children)c.setAttribute('aria-pressed',c.dataset.v===st[key])}
+function syncChips(){for(const[el,key]of[['fxChips','fx'],['sndChips','snd'],['posChips','pos'],['badgeChips','badge'],['vbgChips','vbg'],['cutChips','cut']])for(const c of $(el).children)c.setAttribute('aria-pressed',c.dataset.v===st[key])}
 function applyIdea(i,rb=true){const v=IDEAS[i];Object.assign(st,{caption:v.cap,fx:v.fx,snd:v.snd,pos:v.pos});$('caption').value=v.cap;
   for(const b of $('ideas').children)b.setAttribute('aria-pressed',b.dataset.i==i);syncChips();document.fonts.load('40px Anton').finally(compose);if(rb)rebuild()}
 $('ideas').onclick=e=>{const b=e.target.closest('.idea');if(b){applyIdea(+b.dataset.i);status(IDEAS[b.dataset.i].t+' set. Add your photo and voice.')}};
 $('play').onclick=async()=>{if(busy)return;busy=true;await AC().resume();const f=(l,t)=>render(l,t);if(finalBuf)await play(finalBuf,{onFrame:f});else await idle(1.5,f);render();busy=false};
-let tolT;$('tol').oninput=e=>{st.tol=+e.target.value;clearTimeout(tolT);tolT=setTimeout(()=>{if(W){pushUndo();autoCut()}},120)};
+let tolT;$('tol').oninput=e=>{st.tol=+e.target.value;st.cut='simple';syncChips();clearTimeout(tolT);tolT=setTimeout(()=>{if(W){pushUndo();autoCut()}},120)};
 $('border').oninput=e=>{st.border=+e.target.value;compose()};
 $('bcolor').oninput=e=>{st.bcolor=e.target.value;compose()};
 $('caption').oninput=e=>{st.caption=e.target.value.trim();document.fonts.load('40px Anton').finally(compose)};
@@ -501,15 +565,18 @@ $('brushRow').onclick=e=>{const b=e.target.closest('[data-brush]');if(!b)return;
 $('editBtn').onclick=()=>{st.edit=!st.edit;$('editBtn').setAttribute('aria-pressed',st.edit);$('editBtn').textContent=st.edit?'Done':'Touch up';$('brushRow').classList.toggle('hide',!st.edit);pv.classList.toggle('edit',st.edit);if(!st.edit)refreshCut();else render()};
 $('undoBtn').onclick=()=>{const c=hist.pop();if(!c)return;const m=mask.getContext('2d');m.clearRect(0,0,W,H);m.drawImage(c,0,0);refreshCut();if(st.edit)render()};
 $('imgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f);setImage(b,b.width,b.height);$('sampleNote').classList.add('hide');status('Background removed. Use Touch up or AI cut-out for busy photos.')}catch(_){status('Could not open that image.')}};
-$('aiBtn').onclick=async()=>{
-  if(busy||!W)return;busy=true;status('Loading AI model (first run downloads ~40 MB)…');
+let aiBusy=false;
+async function aiCut(){
+  if(aiBusy||!W)return;aiBusy=true;const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
+  status('AI cut-out: loading the model (first time only)…');
   try{
     const mod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
-    const out=await mod.removeBackground(await toBlob(src,'image/png'),{progress:(k,c,t)=>status('AI model '+Math.round(c/t*100)+'%')});
-    const bm=await createImageBitmap(out);pushUndo();const m=mask.getContext('2d');m.globalCompositeOperation='copy';m.drawImage(bm,0,0,W,H);m.globalCompositeOperation='source-over';refreshCut();status('AI cut-out done.');
-  }catch(e){status('AI cut-out cannot load in this view. Auto edges and Touch up still work; the hosted version runs the AI model.')}
-  busy=false;
-};
+    const out=await mod.removeBackground(await toBlob(src,'image/png'),{model:mob?'isnet_quint8':'isnet_fp16',progress:(k,c,t)=>{if(t)status('AI cut-out: '+Math.round(c/t*100)+'%')}});
+    const bm=await createImageBitmap(out);const m=mask.getContext('2d');m.globalCompositeOperation='copy';m.drawImage(bm,0,0,W,H);m.globalCompositeOperation='source-over';refreshCut();status('AI cut-out done.');
+  }catch(e){autoCut();status('AI cut-out is not available here, so the simple cut-out was used.')}
+  aiBusy=false;
+}
+$('aiBtn').onclick=()=>{st.cut='ai';syncChips();pushUndo();aiCut()};
 let rec=null,recT;
 $('recBtn').onclick=async()=>{
   if(rec){rec.stop();return}
@@ -531,7 +598,7 @@ $('clrVoice').onclick=()=>{rawX=null;rebuild();status('Voice cleared.')};
   for(const x of[138,562]){g.beginPath();g.roundRect(x-42,300,84,140,30);g.fillStyle='#00fff6';g.fill();g.stroke()}
   for(const x of[285,415]){g.beginPath();g.ellipse(x,335,22,30,0,0,7);g.fillStyle='#111114';g.fill();g.beginPath();g.arc(x+7,325,7,0,7);g.fillStyle='#fff';g.fill()}
   g.beginPath();g.ellipse(350,450,62,48,0,0,Math.PI);g.closePath();g.fillStyle='#7a1430';g.fill();g.stroke();
-  st.caption='';setImage(c,700,700);
+  st.caption='';st.cut='simple';setImage(c,700,700);st.cut='ai';
   st.caption='';
 }
 Promise.all([document.fonts.load('900 16px Unbounded'),document.fonts.load('800 9px Inter'),document.fonts.load('40px Anton')]).finally(compose);
