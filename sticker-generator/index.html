@@ -926,7 +926,7 @@ $('clrVoice').onclick=()=>{rawX=null;rebuild();status('Voice cleared.')};
   for(const x of[138,562]){g.beginPath();g.roundRect(x-42,300,84,140,30);g.fillStyle='#00fff6';g.fill();g.stroke()}
   for(const x of[285,415]){g.beginPath();g.ellipse(x,335,22,30,0,0,7);g.fillStyle='#111114';g.fill();g.beginPath();g.arc(x+7,325,7,0,7);g.fillStyle='#fff';g.fill()}
   g.beginPath();g.ellipse(350,450,62,48,0,0,Math.PI);g.closePath();g.fillStyle='#7a1430';g.fill();g.stroke();
-  st.cut='simple';st.caption='HELLO!';st.prop='santa';$('caption').value='HELLO!';$('propRow').classList.remove('hide');setImage(c,700,700);st.cut='square';syncChips();
+  st.cut='simple';st.caption='HELLO!';st.prop='none';$('caption').value='HELLO!';setImage(c,700,700);st.cut='square';syncChips();
 }
 Promise.all([document.fonts.load('900 16px Unbounded'),document.fonts.load('800 9px Inter'),document.fonts.load('40px Anton')]).finally(compose);
 initExample();
