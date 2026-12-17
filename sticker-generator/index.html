@@ -77,10 +77,10 @@ main{max-width:1240px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:24px
 </style>
 <main>
 <section class="stage" aria-label="Preview">
-  <div class="cv"><canvas id="pv" width="512" height="512" aria-label="Sticker preview. Tap to hear it."></canvas><span class="exTag" id="exTag">EXAMPLE</span><button class="play" id="play" type="button" aria-label="Play the sticker sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
+  <div class="cv"><canvas id="pv" width="512" height="512" aria-label="Sticker preview. Tap to hear it."></canvas><span class="exTag" id="exTag">EXAMPLE</span><div class="loader" aria-hidden="true"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span class="ldMsg" id="ldMsg">Working…</span><span class="ldSub">Just a moment</span></div><button class="play" id="play" type="button" aria-label="Play the sticker sound"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
   <div class="bar"><canvas id="wave" width="600" height="112" aria-hidden="true"></canvas><span>Tap ▶ to hear the sticker ·</span><span id="dur">0.0 / 5 s</span></div>
   <div class="tools"><button class="btn" id="gUndo" type="button" disabled>↶ Undo</button><button class="btn" id="gReset" type="button">⟲ Start over</button></div>
-  <div class="sample" style="display:block;text-align:center;opacity:.6">Version 12</div>
+  <div class="sample" style="display:block;text-align:center;opacity:.6">Version 13</div>
   <div id="status" role="status" aria-live="polite"></div>
   <div class="sample hide" id="sampleNote"></div>
 </section>
@@ -273,6 +273,22 @@ details.more2 summary{cursor:pointer;color:var(--mut);font-weight:700;min-height
 </div>
 </main>
 <style>
+.loader{position:absolute;inset:0;display:none;place-items:center;align-content:center;gap:14px;background:rgba(4,6,6,.75);z-index:4;border-radius:inherit;text-align:center;padding:16px}
+body.loading .loader{display:grid}
+.eq{display:flex;gap:6px;align-items:center;height:56px}
+.eq i{width:9px;height:12px;border-radius:5px;background:var(--aq);animation:eq .9s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.12s;background:#c376ff}.eq i:nth-child(3){animation-delay:.24s;background:#abfff9}.eq i:nth-child(4){animation-delay:.36s;background:#99f978}.eq i:nth-child(5){animation-delay:.48s;background:#fdf69b}
+@keyframes eq{0%,100%{height:12px}50%{height:54px}}
+.ldMsg{font:700 16px/1.3 Inter,sans-serif;color:#fff;max-width:240px}
+.ldSub{font-size:13px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:16px;z-index:30;display:flex;align-items:center;gap:10px;background:#1a1f1f;border:1px solid var(--aq);border-radius:999px;padding:10px 16px;box-shadow:0 8px 24px rgba(0,0,0,.6);transform:translate(-50%,160%);transition:transform .25s;pointer-events:none;font-weight:700;font-size:14px;max-width:calc(100% - 24px)}
+.toast .eq{height:22px;gap:3px}.toast .eq i{width:4px;height:6px;animation-name:eq2}
+@keyframes eq2{0%,100%{height:6px}50%{height:22px}}
+body.loading .toast{transform:translate(-50%,0)}
+body.loading #mkBtn,body.loading #recBtn:not(.on){opacity:.5;pointer-events:none}
+</style>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="toastMsg">Working…</span></div>
+<style>
 .mini{display:none}
 @media(max-width:899px){
   .mini{position:fixed;top:10px;right:10px;width:124px;height:124px;border-radius:14px;overflow:hidden;z-index:20;border:2px solid var(--aq);box-shadow:0 6px 20px rgba(0,0,0,.6);background-color:#1a1f1f;background-image:linear-gradient(45deg,#232929 25%,transparent 25%,transparent 75%,#232929 75%),linear-gradient(45deg,#232929 25%,transparent 25%,transparent 75%,#232929 75%);background-size:16px 16px;background-position:0 0,8px 8px;transition:opacity .2s,transform .2s;opacity:0;transform:translateY(-8px);pointer-events:none;display:block}
@@ -400,7 +416,7 @@ window.addEventListener('error',e=>{try{status('Error: '+(e.message||'unknown'))
 let face=null,faceBusy=false,fl=null;
 const UPPER=[78,191,80,81,82,13,312,311,310,415,308],LOWER=[78,95,88,178,87,14,317,402,318,324,308],JAW=[288,397,365,379,378,400,377,152,148,176,149,150,136,172,58];
 async function detectFace(){
-  if(!W||faceBusy)return;faceBusy=true;crumb('finding the face (talking mouth)');status('Finding the face… (first time downloads a small model)');
+  if(!W||faceBusy)return;faceBusy=true;crumb('finding the face (talking mouth)');busyOn('Finding the face');status('Finding the face… (first time downloads a small model)');
   try{
     if(!fl){const v=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs');
       const fs=await v.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm');
@@ -410,7 +426,7 @@ async function detectFace(){
     if(!lm){face=null;st.talk='off';syncChips();status('No face found in this photo, so the mouth can’t talk. Try a photo of a face, from the front.')}
     else{face={src,pts:lm.map(p=>({x:p.x*W,y:p.y*H}))};status('Face found. Tap ▶ to see it talk.');render()}
   }catch(e){face=null;st.talk='off';syncChips();status('Talking mouth is not available here ('+(e&&e.message||e)+').')}
-  faceBusy=false;crumb('idle');
+  faceBusy=false;crumb('idle');busyOff();
 }
 const talkC=mk(S,S),talkX=talkC.getContext('2d'),stickerBase=mk(S,S);
 function stickerFrame(l){
@@ -611,7 +627,7 @@ async function synth(name,sr){
   }
   return (await oc.startRendering()).getChannelData(0);
 }
-async function rebuild(){try{await rebuildInner()}catch(e){status('Sound error: '+(e&&e.message||e))}}
+async function rebuild(){busyOn('Processing the sound');try{await rebuildInner()}catch(e){status('Sound error: '+(e&&e.message||e))}finally{busyOff()}}
 async function rebuildInner(){
   if(typeof markDirty==='function')markDirty();
   const sr=rawX?rawSR:48000;
@@ -635,7 +651,8 @@ function drawWave(){
   const d=finalBuf.getChannelData(0),n=150,step=d.length/n|0;g.fillStyle='#00fff6';
   for(let i=0;i<n;i++){let m=0;for(let j=i*step;j<(i+1)*step;j+=8)m=Math.max(m,Math.abs(d[j]));const h=Math.max(3,m*(c.height-16));g.beginPath();g.roundRect(i*4+1,(c.height-h)/2,2.6,h,1.3);g.fill()}
 }
-async function useAudio(blob){
+async function useAudio(blob){busyOn('Processing your voice');try{await useAudioInner(blob)}finally{busyOff()}}
+async function useAudioInner(blob){
   pushHist();
   status('Processing voice…');
   try{const ab=await blob.arrayBuffer();const dec=c=>new Promise((res,rej)=>{let t=setTimeout(()=>rej(new Error('decode timeout')),8000);try{const pr=c.decodeAudioData(ab.slice(0),b=>{clearTimeout(t);res(b)},e=>{clearTimeout(t);rej(e||new Error('decode failed'))});if(pr&&pr.then)pr.then(b=>{clearTimeout(t);res(b)},e=>{clearTimeout(t);rej(e)})}catch(e){clearTimeout(t);rej(e)}});
@@ -697,7 +714,10 @@ async function videoBlob(endCard=true){
   render();if(endCard)await new Promise(res=>{const t0=performance.now();const loop=()=>{const e=(performance.now()-t0)/1000;vframe(0,0,Math.max(.01,e));if(e<1.4)requestAnimationFrame(loop);else res()};loop()});
   r.stop();return{blob:await done,ext:mime.startsWith('video/mp4')?'mp4':'webm'};
 }
-async function guard(label,fn){if(busy)return;busy=true;status(label);try{await fn()}catch(e){status('This browser cannot encode that format.')}busy=false}
+let busyN=0,busyT=0;
+function busyOn(msg){busyN++;const m=msg.replace(/…$/,'')+'…';$('ldMsg').textContent=m;$('toastMsg').textContent=m;if(!busyT)busyT=setTimeout(()=>{busyT=0;if(busyN>0)document.body.classList.add('loading')},150)}
+function busyOff(){busyN=Math.max(0,busyN-1);if(!busyN){clearTimeout(busyT);busyT=0;document.body.classList.remove('loading')}}
+async function guard(label,fn){if(busy)return;busy=true;status(label);busyOn(label);try{await fn()}catch(e){status('This browser cannot encode that format.')}finally{busyOff()}busy=false}
 $('exSticker').onclick=()=>guard('Building sticker…',async()=>{const{blob,ext}=await stickerBlob();$('stInfo').textContent=`512 × 512, ${Math.round(blob.size/1024)} KB ${ext.toUpperCase()}`;await save('voicemod-sticker.'+ext,blob)});
 $('exAudio').onclick=()=>guard('Recording clip…',async()=>{if(!finalBuf){status('Record a voice or pick a sound first.');return}const{blob,ext}=await audioBlob();await save('voicemod-voice.'+ext,blob)});
 $('exSound').onclick=()=>guard('Recording sound sticker, keep this tab open…',async()=>{if(!finalBuf){status('Add a voice or a sound first.');return}const{blob,ext}=await videoBlob(false);if(ext==='webm')status('This browser cannot make H.264 MP4, so it made a WebM that WhatsApp may reject. Use Chrome or Safari.');await save('voicemod-sound-sticker.'+ext,blob)});
@@ -849,7 +869,7 @@ async function fsSearch(q){
       const use=document.createElement('button');use.className='btn pri';use.type='button';use.textContent='Use';
       const url=it.previews&&(it.previews['preview-hq-mp3']||it.previews['preview-lq-mp3']);
       pl.onclick=()=>{try{fsAudio&&fsAudio.pause();fsAudio=new Audio(url);fsAudio.play()}catch(_){}};
-      use.onclick=async()=>{status('Loading sound…');try{const b=await (await fetch(url)).blob();st.fx='original';st.snd='none';syncChips();await useAudio(b);status('Sound ready: '+it.name+'. Pick a voice effect if you like.')}catch(_){status('Could not load that sound here.')}};
+      use.onclick=async()=>{status('Loading sound…');busyOn('Loading the sound');try{const b=await (await fetch(url)).blob();st.fx='original';st.snd='none';syncChips();await useAudio(b);status('Sound ready: '+it.name+'. Pick a voice effect if you like.')}catch(_){status('Could not load that sound here.')}finally{busyOff()}};
       row.append(nm,du,pl,use);out.appendChild(row);
     }
     status(res.length+' sounds found.');
@@ -901,14 +921,14 @@ $('undoBtn').onclick=()=>undo();
 $('imgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f);setImage(b,b.width,b.height);$('sampleNote').classList.add('hide');status('Photo ready.')}catch(_){status('Could not open that image.')}};
 let aiBusy=false;
 async function aiCut(){
-  if(aiBusy||!W)return;aiBusy=true;crumb('removing the background (AI)');const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
+  if(aiBusy||!W)return;aiBusy=true;busyOn('Removing the background');crumb('removing the background (AI)');const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
   status('AI cut-out: loading the model (first time only)…');
   try{
     const mod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
     const out=await mod.removeBackground(await toBlob(src,'image/png'),{model:mob?'isnet_quint8':'isnet_fp16',progress:(k,c,t)=>{if(t)status('AI cut-out: '+Math.round(c/t*100)+'%')}});
     const bm=await createImageBitmap(out);const m=mask.getContext('2d');m.globalCompositeOperation='copy';m.drawImage(bm,0,0,W,H);m.globalCompositeOperation='source-over';refreshCut();status('AI cut-out done.');
   }catch(e){autoCut();status('AI cut-out is not available here, so the simple cut-out was used.')}
-  aiBusy=false;crumb('idle');
+  aiBusy=false;crumb('idle');busyOff();
 }
 $('aiBtn').onclick=()=>{st.cut='ai';syncChips();pushUndo();aiCut()};
 let rec=null,recT;
@@ -935,8 +955,8 @@ $('recBtn').onclick=async()=>{
     let pk=0;for(let k=0;k<x.length;k+=8)pk=Math.max(pk,Math.abs(x[k]));
     if(total<sr*.2||pk<.003){status('Nothing was heard. Check the microphone permission and try again.');return}
     pushHist();rawSR=sr;rawX=trim(x,sr);
-    status('Processing your voice…');crumb('processing the recorded voice');
-    setTimeout(async()=>{await rebuild();crumb('idle');if(st.mode==='rec'){$('fxWrap').classList.remove('hide');status('Voice ready. Try the voices below, then Next.')}},30);
+    status('Processing your voice…');crumb('processing the recorded voice');busyOn('Processing your voice');
+    setTimeout(async()=>{try{await rebuild()}finally{busyOff()}crumb('idle');if(st.mode==='rec'){$('fxWrap').classList.remove('hide');status('Voice ready. Try the voices below, then Next.')}},30);
   };
   rec={stop:finish};
   $('recBtn').classList.add('on');let left=MAX;$('recBtn').textContent='■ Recording… '+MAX+' (tap to stop)';
